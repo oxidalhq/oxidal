@@ -75,6 +75,10 @@ export type PluginControl = {
   default?: number;
   value: number;
   display?: string;
+  /** Kept from 0 to 1 and shown from 0 to 100 %. */
+  percent?: boolean;
+  /** The value that means the control does nothing. */
+  offAt?: number;
   integer?: boolean;
   step?: number;
   /** Named values (`lv2:scalePoint`), for a choice. */

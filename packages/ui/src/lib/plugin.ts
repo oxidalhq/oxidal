@@ -11,6 +11,28 @@ export function controlLabel(control: { name?: string; symbol: string }) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** A value in the words its control asks for: "Off", or percent of 0 to 1.
+ * Undefined for an ordinary control, which shows its number and unit. */
+export function plainValue(
+  control: { percent?: boolean; offAt?: number },
+  value: number,
+) {
+  if (control.offAt === value) return 'Off';
+  return control.percent ? `${Math.round(value * 100)} %` : undefined;
+}
+
+/** The value someone typed, read the way `plainValue` writes it. */
+export function typedValue(
+  control: { percent?: boolean; offAt?: number },
+  typed: string,
+) {
+  if (control.offAt !== undefined && /^\s*off\s*$/i.test(typed))
+    return control.offAt;
+  const n = Number.parseFloat(typed);
+  if (!Number.isFinite(n)) return null;
+  return control.percent ? n / 100 : n;
+}
+
 // Match the pitch worker's round-to-nearest, including negative half steps.
 // Leave the saved raw value intact so disabling Step restores fine tuning.
 export function pitchControls(
@@ -37,9 +59,24 @@ export function pitchControls(
         display: undefined,
       };
     }
-    if (c.symbol === 'tonality') return { ...c, step: 100 };
-    if (c.symbol === 'mix' || c.symbol === 'keep_tone')
-      return { ...c, step: 0.01 };
+    // The plugin's own name holds the instruction; the value says it better.
+    if (c.symbol === 'tonality')
+      return {
+        ...c,
+        name: 'Tonality',
+        step: 100,
+        offAt: c.max,
+        ...(c.value >= c.max && { display: 'Off' }),
+      };
+    if (c.symbol === 'mix' || c.symbol === 'keep_tone') {
+      const shown = {
+        ...c,
+        step: 0.01,
+        percent: true,
+        ...(c.symbol === 'keep_tone' && { offAt: c.min }),
+      };
+      return { ...shown, display: plainValue(shown, c.value) };
+    }
     if (c.symbol === 'glide') return { ...c, step: 10 };
     return c;
   });

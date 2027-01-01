@@ -31,6 +31,7 @@ import { Switch } from '../components/ui/switch';
 import { Caption, Label, Title } from '../components/ui/text';
 import { Toggle } from '../components/ui/toggle';
 import { cn } from '../lib/cn';
+import { plainValue } from '../lib/plugin';
 import { useVerticalRig } from '../lib/use-media';
 import { DockableSheet } from '../patterns/tool-dock';
 import type { BlockSource } from './block-source';
@@ -49,6 +50,10 @@ export type BlockControl = {
   unit?: string;
   /** Confirmed value in the device’s display units. */
   display?: string;
+  /** Kept from 0 to 1 and shown from 0 to 100 %. */
+  percent?: boolean;
+  /** The value that means the control does nothing. */
+  offAt?: number;
   /** The first `main` controls show first and in the quick strip. */
   main?: boolean;
   /** Group heading in the full editor (Tone, Time, Mix…). */
@@ -333,7 +338,8 @@ function CommittedSlider({
       readout={
         draft === undefined && control.display
           ? control.display
-          : `${value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`
+          : (plainValue(control, value) ??
+            `${value.toFixed(control.step && control.step >= 1 ? 0 : 1)}${control.unit ? ` ${control.unit}` : ''}`)
       }
     />
   );

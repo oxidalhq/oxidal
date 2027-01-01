@@ -194,7 +194,7 @@ export const Pitch: StoryObj = {
       value.getBoundingClientRect().left,
     );
     await expect(
-      canvas.getByText('Tonality (top = off)').getBoundingClientRect().right,
+      canvas.getByText('Tonality').getBoundingClientRect().right,
     ).toBeLessThan(canvas.getByText('20000 Hz').getBoundingClientRect().left);
     slider.focus();
     await userEvent.keyboard('{ArrowRight}');

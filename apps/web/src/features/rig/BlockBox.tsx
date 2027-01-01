@@ -225,6 +225,8 @@ export function BlockBox({
           max: c.max,
           step: pluginStep(c),
           unit: unitFor(c.symbol, c.unit),
+          percent: c.percent,
+          offAt: c.offAt,
           main: true,
         };
       })

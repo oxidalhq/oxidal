@@ -10,6 +10,7 @@ import {
   FaderThumb,
   FaderTrack,
 } from '../focus/audiocn/fader';
+import { plainValue, typedValue } from '../lib/plugin';
 import { readable } from '../lib/readable';
 
 export type SettingProps = {
@@ -20,6 +21,10 @@ export type SettingProps = {
   max: number;
   step: number;
   unit: string;
+  /** Kept from 0 to 1 and shown from 0 to 100 %. */
+  percent?: boolean;
+  /** The value that means the setting does nothing. */
+  offAt?: number;
   log: boolean;
   reset: number;
   disabled: boolean;
@@ -42,6 +47,8 @@ export function SettingBar({
   max,
   step,
   unit,
+  percent,
+  offAt,
   log,
   reset,
   disabled,
@@ -51,12 +58,13 @@ export function SettingBar({
   change,
 }: SettingProps) {
   const [draft, setDraft] = useState<string | null>(null);
-  const text = `${readable(value)} ${unit}`.trim();
+  const text =
+    plainValue({ percent, offAt }, value) ??
+    `${readable(value)} ${unit}`.trim();
   const finish = (apply: boolean) => {
-    const typed = Number.parseFloat(draft ?? '');
+    const typed = typedValue({ percent, offAt }, draft ?? '');
     setDraft(null);
-    if (apply && Number.isFinite(typed))
-      change(Math.min(max, Math.max(min, typed)));
+    if (apply && typed !== null) change(Math.min(max, Math.max(min, typed)));
   };
   return (
     <div
@@ -87,7 +95,9 @@ export function SettingBar({
           detents={[]}
           origin={min}
           resetValue={reset}
-          format={(n) => `${readable(n)} ${unit}`.trim()}
+          format={(n) =>
+            plainValue({ percent, offAt }, n) ?? `${readable(n)} ${unit}`.trim()
+          }
           disabled={disabled}
           value={value}
           onValueChange={change}
@@ -108,7 +118,9 @@ export function SettingBar({
           aria-label={`Type ${name} ${label}, now ${text}`}
           disabled={disabled}
           className="shrink-0 px-2.5 text-right font-mono text-sm whitespace-nowrap tabular-nums outline-none focus-visible:bg-muted"
-          onClick={() => setDraft(String(readable(value)))}
+          onClick={() =>
+            setDraft(String(readable(percent ? value * 100 : value)))
+          }
         >
           {text}
         </button>

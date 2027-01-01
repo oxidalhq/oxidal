@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 
 import type { BlockReading } from '@oxidal/design-system/lib/block-readings';
-import { controlLabel } from '@oxidal/design-system/lib/plugin';
+import { controlLabel, plainValue } from '@oxidal/design-system/lib/plugin';
 import type { PluginControl } from '@oxidal/design-system/patterns/plugin-panel';
 
 import { installedLv2, type Lv2Plugin, type RigControl } from '../../api';
@@ -112,6 +112,9 @@ function shortValue(c: PluginControl) {
     return (
       c.choices?.find((x) => x.value === c.value)?.label ?? String(c.value)
     );
+  // Off, or a percentage, as the settings panel says it.
+  const plain = plainValue(c, c.value);
+  if (plain !== undefined) return plain;
   // Below 1 a second digit keeps the card in step with the graph: 0.05 Hz.
   const size = Math.abs(c.value);
   const digits = c.integer || size >= 100 ? 0 : size > 0 && size < 1 ? 2 : 1;

@@ -17,6 +17,7 @@ import {
   KnobValue,
 } from '../focus/audiocn/knob';
 import { type Picture, pictureFor } from '../lib/effect-picture';
+import { plainValue, typedValue } from '../lib/plugin';
 import { readable } from '../lib/readable';
 import type { BlockControl } from './block-editor';
 import { SettingBar, type SettingProps } from './setting-bar';
@@ -70,6 +71,8 @@ function Setting({
   max,
   step,
   unit,
+  percent,
+  offAt,
   log,
   reset,
   disabled,
@@ -83,7 +86,9 @@ function Setting({
     top: number;
     bottom: number;
   }>();
-  const text = `${readable(value)} ${unit}`;
+  const words = (n: number) =>
+    plainValue({ percent, offAt }, n) ?? `${readable(n)} ${unit}`;
+  const text = words(value);
   const fill = log
     ? Math.log(value / min) / Math.log(max / min)
     : (value - min) / (max - min);
@@ -130,11 +135,8 @@ function Setting({
         resetValue={reset}
         sensitivity={220}
         disabled={disabled}
-        format={(n) => `${readable(n)} ${unit}`}
-        parse={(typed) => {
-          const n = Number.parseFloat(typed);
-          return Number.isFinite(n) ? n : null;
-        }}
+        format={words}
+        parse={(typed) => typedValue({ percent, offAt }, typed)}
         onValueChange={change}
       >
         <KnobLabel className="text-sm">
@@ -532,6 +534,8 @@ export function EffectKnobs({
             max={c.max}
             step={c.step ?? (c.max - c.min) / 100}
             unit={c.unit?.trim() ?? ''}
+            percent={c.percent}
+            offAt={c.offAt}
             log={['time', 'decay', 'rate'].includes(c.id) && c.min > 0}
             reset={
               saved?.[c.id] ??
