@@ -1616,10 +1616,20 @@ impl Tools {
         let device = self.device()?;
         let rig = device.get("rig-audio")?;
         let control = &rig["control"];
-        let scene = list(&control["scenes"], "scenes")
+        let scenes = list(&control["scenes"], "scenes");
+        if scenes.is_empty() {
+            return Err("Nothing with scenes is playing. Use load_preset first.".into());
+        }
+        let scene = scenes
             .iter()
             .find(|s| text(s, "name").eq_ignore_ascii_case(wanted) || text(s, "id") == wanted)
-            .ok_or_else(|| format!("The playing preset has no scene \"{wanted}\""))?
+            .ok_or_else(|| {
+                let names: Vec<_> = scenes.iter().map(|s| text(s, "name")).collect();
+                format!(
+                    "The playing preset has no scene \"{wanted}\". It has: {}",
+                    names.join(", ")
+                )
+            })?
             .clone();
         device.post("rig-audio", &json!({"session": rig["session"], "expected_revision": rig["revision"], "action": {"kind": "scene", "command": {
             "session": control["session"], "expected_revision": control["revision"], "scene": scene["id"]}}}))?;

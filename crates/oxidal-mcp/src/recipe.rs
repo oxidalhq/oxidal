@@ -260,28 +260,43 @@ fn with_symbols(recipe: &Value, shelf: &Shelf) -> Value {
     }
     recipe
 }
+fn no_control(plugin: &Value, symbol: &str) -> String {
+    let known: Vec<_> = control_ports(plugin)
+        .map(|p| match (text(p, "symbol"), text(p, "name")) {
+            (symbol, name) if symbol.eq_ignore_ascii_case(name) => symbol.to_owned(),
+            (symbol, name) => format!("{symbol} ({name})"),
+        })
+        .collect();
+    format!(
+        "{} has no control \"{symbol}\". It has: {}",
+        text(plugin, "name"),
+        known.join(", ")
+    )
+}
 fn setting(plugin: &Value, symbol: &str, value: &Value) -> Result<f64, String> {
     let name = text(plugin, "name");
     let port = control_ports(plugin)
         .find(|p| text(p, "symbol") == symbol)
-        .ok_or_else(|| {
-            let known: Vec<_> = control_ports(plugin)
-                .map(|p| match (text(p, "symbol"), text(p, "name")) {
-                    (symbol, name) if symbol.eq_ignore_ascii_case(name) => symbol.to_owned(),
-                    (symbol, name) => format!("{symbol} ({name})"),
-                })
-                .collect();
-            format!(
-                "{name} has no control \"{symbol}\". It has: {}",
-                known.join(", ")
-            )
-        })?;
+        .ok_or_else(|| no_control(plugin, symbol))?;
     let number = match value {
         Value::String(label) => list(port, "scale_points")
             .iter()
             .find(|s| text(s, "label").eq_ignore_ascii_case(label))
             .and_then(|s| s["value"].as_f64())
-            .ok_or_else(|| format!("{name} {symbol} has no choice \"{label}\""))?,
+            .ok_or_else(|| {
+                let labels: Vec<_> = list(port, "scale_points")
+                    .iter()
+                    .map(|s| text(s, "label"))
+                    .collect();
+                if labels.is_empty() {
+                    format!("{name} {symbol} needs a number, not \"{label}\"")
+                } else {
+                    format!(
+                        "{name} {symbol} has no choice \"{label}\". It has: {}",
+                        labels.join(", ")
+                    )
+                }
+            })?,
         Value::Bool(on) => f64::from(u8::from(*on)),
         other => other
             .as_f64()
@@ -997,9 +1012,9 @@ pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
             }
             let value = match scene["set"][key].get(symbol) {
                 Some(value) => setting(effect, symbol, value)?,
-                None => held["controls"][symbol].as_f64().ok_or_else(|| {
-                    format!("{} has no control \"{symbol}\"", text(effect, "name"))
-                })?,
+                None => held["controls"][symbol]
+                    .as_f64()
+                    .ok_or_else(|| no_control(effect, symbol))?,
             };
             controls.push(json!({"node": node, "symbol": symbol, "value": value}));
         }
@@ -1172,6 +1187,13 @@ mod tests {
         assert!(build(&recipe(json!({"wah": 2})), &shelf, "x").is_ok());
         let why = build(&recipe(json!({"speed": 2})), &shelf, "x").unwrap_err();
         assert!(why.contains("fslider1_ (Wah)"), "{why}");
+        // Also when only a later scene names it.
+        let mut later = recipe(json!({"wah": 2}));
+        later["scenes"][1]["set"]["cry"] = json!({"speed": 2});
+        let why = build(&later, &shelf, "x").unwrap_err();
+        assert!(why.contains("fslider1_ (Wah)"), "{why}");
+        let why = build(&recipe(json!({"wah": "loud"})), &shelf, "x").unwrap_err();
+        assert!(why.contains("It has: Tape"), "{why}");
     }
     fn run(recipe: Value) -> Result<Built, String> {
         let (captures, plugins) = shelf();
