@@ -128,6 +128,35 @@ it('skips factory-only pages before declaring Mine empty', async () => {
   ).not.toBeInTheDocument();
 });
 
+it('tells two presets with one name apart by the day they were added', async () => {
+  const day = Date.UTC(2026, 10, 3, 12);
+  const catalog = await libraryCatalog();
+  vi.mocked(libraryCatalog).mockResolvedValue({
+    ...catalog,
+    added_at: {
+      [`rig:${revisions[0]}`]: day,
+      [`rig:${revisions[1]}`]: day + 5 * 86_400_000,
+      [`rig:${revisions[2]}`]: day,
+    },
+  } as never);
+  vi.mocked(rigLibrary).mockResolvedValue({
+    presets: ['Atlas', 'Atlas', 'Harbour'].map((name, i) => ({
+      origin: 'mine',
+      revision: revisions[i],
+      name,
+      topology: 'serial',
+      native_instances: 0,
+      lv2_instances: 0,
+    })),
+    next: null,
+  } as never);
+  render(<SavedRigs connected onOpenRig={() => {}} />);
+  expect(await screen.findAllByText('Atlas')).toHaveLength(2);
+  const notes = await screen.findAllByText(/^Added /);
+  expect(notes).toHaveLength(2);
+  expect(notes[0]!.textContent).not.toBe(notes[1]!.textContent);
+});
+
 it('updates docked playback badges after a picker recall without reloading the list', async () => {
   const props = {
     connected: true,

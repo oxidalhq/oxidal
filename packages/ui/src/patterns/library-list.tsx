@@ -97,6 +97,8 @@ function sortItems(items: LibraryItem[], sort: SortId) {
 
 export type RowAction = {
   label: string;
+  /** One word for a phone, where the label has no room. */
+  short?: string;
   icon?: React.ReactNode;
   destructive?: boolean;
   disabled?: boolean;
@@ -229,7 +231,7 @@ export function LibraryRow({
         className="grid min-h-touch min-w-0 content-center gap-1 text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-ring"
       >
         {openPrefix && <span className="sr-only">{openPrefix} </span>}
-        <span className="truncate font-display text-lg leading-tight font-semibold max-[399px]:line-clamp-3 max-[399px]:wrap-anywhere max-[399px]:whitespace-normal">
+        <span className="truncate font-display text-lg leading-tight font-semibold max-sm:line-clamp-3 max-sm:wrap-anywhere max-sm:whitespace-normal">
           {item.title}
         </span>
         {item.caption && (
@@ -511,7 +513,7 @@ export function LibraryList({
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex min-h-touch min-w-48 flex-1 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+        <label className="flex min-h-touch min-w-36 flex-1 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring max-sm:grow-99 sm:min-w-48">
           <MagnifyingGlass
             aria-hidden="true"
             className="size-4 shrink-0 text-muted-foreground"
@@ -545,7 +547,8 @@ export function LibraryList({
           <span
             className={cn(
               'flex flex-wrap gap-2',
-              layout === 'list' && 'max-sm:w-full max-sm:[&>*]:flex-1',
+              // One button fits beside the search; more take their own row.
+              layout === 'list' && 'max-sm:grow max-sm:[&>*]:flex-1',
             )}
           >
             {primary}
@@ -558,7 +561,8 @@ export function LibraryList({
         onView ||
         sortable ||
         onFavourite) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        // One row on a phone, moved sideways, so the list starts sooner.
+        <div className="flex flex-wrap items-center justify-between gap-2 max-sm:-mx-3 max-sm:[scrollbar-width:none] max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:px-3 max-sm:py-1 max-sm:[&>*]:shrink-0">
           {filters && onFilter && (
             <SegmentedControl
               size="sm"
@@ -573,7 +577,7 @@ export function LibraryList({
               ))}
             </SegmentedControl>
           )}
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap max-sm:[&>*]:shrink-0">
             {onFavourite && (
               <Toggle
                 size="sm"
@@ -625,7 +629,7 @@ export function LibraryList({
             {toolbar}
           </span>
           {toolbarEnd && (
-            <span className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            <span className="flex flex-wrap items-center gap-2 max-sm:flex-nowrap sm:ml-auto max-sm:[&>*]:shrink-0">
               {toolbarEnd}
             </span>
           )}
@@ -793,6 +797,9 @@ export function LibraryList({
                           onClick={() => main.run(item.id)}
                         >
                           {main.icon}
+                          {main.short && (
+                            <span className="sm:hidden">{main.short}</span>
+                          )}
                           <span className="max-sm:sr-only">{main.label}</span>
                         </Button>
                       )}

@@ -472,6 +472,17 @@ export function SavedRigs({
   ].filter((item) =>
     detailsMatch(item.name, details[`${item.kind}:${item.id}`], '', category),
   );
+  // Two presets with one name are told apart by the day each was added.
+  const names = new Set<string>();
+  const twins = new Set(
+    rows.flatMap((r) =>
+      names.has(r.name) ? [r.name] : (names.add(r.name), []),
+    ),
+  );
+  const twinDay = (id: string, name: string) => {
+    const day = twins.has(name) && addedDate(addedAt[id]);
+    return day ? `Added ${day}` : undefined;
+  };
   const byId = new Map(rows.map((item) => [`${item.kind}:${item.id}`, item]));
   const setList: SetListControls = {
     badge: (id: string) => setListBadge(members, 'owned', id),
@@ -785,7 +796,11 @@ export function SavedRigs({
               name={p.name}
               favourite={star}
               chain={presetChain(p.blocks, lv2Names)}
-              meta={[rigTopologyLabel({ ...p, scenes }), scenes.join(', ')]
+              meta={[
+                twinDay(item.id, p.name),
+                rigTopologyLabel({ ...p, scenes }),
+                scenes.join(', '),
+              ]
                 .filter(Boolean)
                 .join(' · ')}
               badges={rigBadges(p)}

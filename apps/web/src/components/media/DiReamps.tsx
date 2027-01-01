@@ -349,6 +349,7 @@ export function DiReamps({ connected }: { connected: boolean }) {
         }}
         mainAction={() => ({
           label: 'Play through a preset…',
+          short: 'Reamp',
           icon: <ArrowsClockwise />,
           disabled: locked,
           run: (id) => {

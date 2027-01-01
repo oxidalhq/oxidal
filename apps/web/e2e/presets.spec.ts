@@ -7615,8 +7615,17 @@ test('every main screen keeps buttons on a line the same height and on screen', 
             ),
         );
       for (const { el, r } of all)
-        if (r.right > innerWidth + 1 || r.left < -1)
-          found.push(`off screen: ${name(el)}`);
+        if (r.right > innerWidth + 1 || r.left < -1) {
+          // A row moved sideways by a finger may run past the edge.
+          let row = el.parentElement;
+          while (
+            row &&
+            (getComputedStyle(row).overflowX !== 'auto' ||
+              row.scrollWidth <= row.clientWidth)
+          )
+            row = row.parentElement;
+          if (!row) found.push(`off screen: ${name(el)}`);
+        }
       if (document.documentElement.scrollWidth > innerWidth)
         found.push(`page wider than the screen`);
       const lines: (typeof all)[] = [];

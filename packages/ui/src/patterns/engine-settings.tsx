@@ -360,6 +360,19 @@ export function PluginPacks({
             {p.licence && ` · ${p.licence}`} · {p.qualification}
             {(p.package || p.version) &&
               ` · ${[p.package, p.version].filter(Boolean).join(' ')}`}
+            {p.licenceUrl && (
+              <>
+                {' · '}
+                <a
+                  href={p.licenceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  Licence and copyright
+                </a>
+              </>
+            )}
           </>
         }
         trailing={
@@ -373,16 +386,6 @@ export function PluginPacks({
             >
               <ArrowSquareOut aria-hidden="true" className="size-4" />
             </a>
-            {p.licenceUrl && (
-              <a
-                href={p.licenceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs underline"
-              >
-                Licence and copyright
-              </a>
-            )}
             {p.installed ? (
               <Button
                 size="sm"
