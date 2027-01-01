@@ -6,7 +6,7 @@
 
 Use the control names below in `set`. Modes can be given by name, such as `"mode": "Tape"`. Every effect comes as `#mono` and `#stereo`; use `urn:oxidal:plugin:<name>#stereo` unless there is a reason not to. The device may hold hundreds of other LV2 effects: `find_gear` with kind `effect` lists them with their own controls. Take what another maker's plug-in does from its own description, and never invent one.
 
-The starting settings are suggestions, not measurements.
+The starting settings are suggestions, not measurements, unless the row says so.
 
 | Effect       | Use it for                                               | Main controls                                                                                                                    | Place                                                            |
 | ------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -37,18 +37,20 @@ The starting settings are suggestions, not measurements.
 
 ## Starting settings
 
-| Sound                 | Settings                                                                     |
-| --------------------- | ---------------------------------------------------------------------------- |
-| Slapback              | Echo Tape, `time` 110, `feedback` 8, `mix` 22                                |
-| Lead delay            | Echo Tape, `time` 380, `feedback` 28, `tone` 45, `mix` 18                    |
-| Dotted eighth         | Echo Digital, `sync` 1, `bpm` of the song, `division` "1/8 dotted", `mix` 30 |
-| Delay out of the way  | Echo Duck, `mod` 60, `mix` 28                                                |
-| Small natural space   | Bloom Room, `decay` 0.8, `mix` 12                                            |
-| Under a clean amp     | Bloom Plate, `decay` 1.8, `mix` 14                                           |
-| Surf and country      | Bloom Spring, `decay` 2.2, `mix` 22                                          |
-| Ambient pad           | Bloom Cloud or Shimmer, `decay` 8, `mix` 45, `lowcut` 200                    |
-| Slow tremolo          | Motion Tremolo, `rate` 4, `depth` 45, `mix` 100                              |
-| Gentle chorus         | Motion Chorus, `rate` 0.6, `depth` 35, `mix` 35                              |
-| Tame a bright capture | Filter, `high_cut` 8000, `low_cut` 80                                        |
+| Sound                 | Settings                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Slapback              | Echo Tape, `time` 110, `feedback` 8, `mix` 22                                                                |
+| Lead delay            | Echo Tape, `time` 380, `feedback` 28, `tone` 45, `mix` 18                                                    |
+| Dotted eighth         | Echo Digital, `sync` 1, `bpm` of the song, `division` "1/8 dotted", `mix` 30                                 |
+| Delay out of the way  | Echo Duck, `mod` 60, `mix` 28                                                                                |
+| Small natural space   | Bloom Room, `decay` 0.8, `mix` 12                                                                            |
+| Under a clean amp     | Bloom Plate, `decay` 1.8, `mix` 14                                                                           |
+| Surf and country      | Bloom Spring, `decay` 2.2, `mix` 22                                                                          |
+| Ambient pad           | Bloom Cloud or Shimmer, `decay` 8, `mix` 45, `lowcut` 200                                                    |
+| Slow tremolo          | Motion Tremolo, `rate` 4, `depth` 45, `mix` 100                                                              |
+| Gentle chorus         | Motion Chorus, `rate` 0.6, `depth` 35, `mix` 35                                                              |
+| Tame a bright capture | Filter, `high_cut` 8000, `low_cut` 80                                                                        |
+| Tight high gain stops | Gate before the amp, `threshold` -60, `depth` 50, `hold` 20, `release` 80. Measured with recorded guitar.    |
+| Even clean picking    | Compressor before the amp, `amount` 60, `ratio` 3, `attack` 20, `release` 80. Measured with recorded guitar. |
 
 Milliseconds for a quarter note are 60000 divided by the BPM. A dotted eighth is three quarters of that.

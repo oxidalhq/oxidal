@@ -37,6 +37,8 @@ Change one thing, then compare. The topic `listening` explains the numbers.
 
 - A block before an amp, drive, fuzz or compressor changes the sound, not only the loudness. The same change after the cabinet changes loudness only, unless a later block reacts to level.
 - These Oxidal effects react to the level at their own place: Fuzz, Overdrive, Compressor, Sustain, Gate, Hum, Swell, Moment in Touch, and Echo in Tape, Heads, Bucket and Duck. Set them again after changing the gain before them.
+- **Gate, Compressor and amp gain depend on how loud the guitar is.** Judge them at the level of a guitar set by Measure strum, a peak of about −18 dBFS, and again about 10 dB softer. A setting that is right for one loud recording can cut the player's quiet notes, or do nothing at all.
+- **A pedal must earn its place.** Compare with and without it at the same loudness. If only the volume changed, set it again or leave it out. Leave it off in scenes where it makes no difference.
 - Use `level_db` for a louder scene. Do not use drive for it.
 - Parallel paths are added as they are. Two equal paths at level 1 are 6 dB louder than one. Paths that differ add up to less.
 - `lufs` in `check_preset` is before the correction. A scene far above the others drives its amp harder or has more paths.
@@ -58,6 +60,7 @@ There can be three kinds of gate:
 - A gate works between notes only. Oxidal Hum also takes mains hum away under notes. Put it first, with no gate before it. The guitar profile's gate counts too: it must be off, and then Oxidal Gate can go right after Hum.
 - A compressor lifts noise with the quiet notes. Put the gate before it.
 - Two gates in a row can each cut note ends. Check the others before adding one.
+- A gate hardly matters in a scene where echo or reverb fills the pauses. Leave it off there.
 - `pause_noise_db` in `listen` shows the noise in the pauses, if the recording has one.
 
 ## Stereo

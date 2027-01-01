@@ -78,6 +78,9 @@ These follow from the measurements and the curve. They are not yet heard.
 2. Set Amount while playing soft and hard notes. Go back if hiss is too loud.
 3. Set Attack for the pick, then Release so the gain returns between notes.
 4. Match the level with the block off, using `level`.
+5. Compare again with the loudness matched, with hard and with soft playing. If only the volume changed, the compressor is not working: the playing is under its threshold. Raise `amount`, or leave it out.
+
+Example: before a clean captured amp, with a recorded guitar set to a peak of −18 dBFS, Amount 60, Ratio 3, Attack 20 and Release 80 brought loud and quiet moments 2 to 3 dB closer and kept the loudness within 1 dB. Played 10 dB softer, the same setting made everything 3 dB louder and evened out almost nothing. In the same preset, a compressor after the amp changed little except the volume.
 
 ## Checking a rig
 
@@ -99,7 +102,7 @@ These follow from the measurements and the curve. They are not yet heard.
 - A held low E moves the gain by 0.014 dB at the default times, and by 0.5 dB with the shortest Attack and Release. That movement is distortion.
 - It has one band and no second input.
 - Samples over 40 dB above full scale are held at that level.
-- Nothing has been checked by ear, on the Raspberry Pi, in a Linux plugin host or with a real guitar. The tests use generated sounds at 44.1, 48 and 96 kHz.
+- Tested with generated sounds at 44.1, 48 and 96 kHz. Played on a Raspberry Pi 5 with recorded guitar, in the background. Not yet played live with a real guitar.
 
 ```sh
 cargo test -p oxidal-compressor

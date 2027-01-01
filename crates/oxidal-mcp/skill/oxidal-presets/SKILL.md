@@ -53,7 +53,7 @@ Oxidal runs no AI. Plan, compare and write on this computer, and send finished w
 5. **Build or edit.** Use `build_preset` for something new and `edit_preset` to start from an existing one. Try a complex rig with `only_check` first. Read `chains` before one with parallel sections.
 6. **Look at the chain.** Every answer draws it in one line. Check that it is what you meant, and that it says what plays now: a copy leaves the original playing.
 7. **Check.** Call `check_preset` until `finished` is true.
-8. **Listen.** Use `listen` on every scene of a new preset, to compare versions, or to come closer to a song's guitar. Read the `listening` topic first. If two scenes measure nearly the same, they will feel the same: change one of them.
+8. **Listen.** Use `listen` on every scene of a new preset, to compare versions, or to come closer to a song's guitar. Read the `listening` topic first. Before you keep a gate or a compressor, test it with soft playing too: both depend on how loud the guitar is. If two scenes measure nearly the same, they will feel the same: change one of them.
 9. **Report.** Give the name, each scene in a few words, the gear and why, and anything you were unsure of. Ask before `load_preset`, unless the player already asked for it to be loaded.
 10. **React.** Move one thing at a time. Write a clear like or dislike with `remember_taste`, in the player's words.
 

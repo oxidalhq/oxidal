@@ -36,7 +36,7 @@
     "tail": "Cuts any tail that comes before it.",
     "input_level": "The threshold is a fixed level at the gate's own place. Changing the drive before it means setting the threshold again.",
     "stereo": "One detector: both sides open and close together.",
-    "watch": "It lowers noise only between notes, not under them. If note ends are cut off, lower threshold first, then lengthen hold or release.",
+    "watch": "It lowers noise only between notes, not under them. Check it with soft playing: a threshold set for hard riffs can cut quiet notes. If note ends are cut off, lower threshold first, then lengthen hold or release.",
     "first_controls": ["threshold", "depth", "release"]
   },
   "swell": {
@@ -120,7 +120,7 @@
     "place": "before drive and the amp, after a gate",
     "latency": "none",
     "tail": "Brings up tails that come before it.",
-    "input_level": "The threshold is a fixed level. Amount is about even in loudness when hard picks peak near -18 dBFS. Hotter input is turned down much more.",
+    "input_level": "The threshold is a fixed level. Amount is about even in loudness when hard picks peak near -18 dBFS. Hotter input is turned down much more. Playing under the threshold only gets louder.",
     "stereo": "One detector hears the louder side, and both sides get the same gain.",
     "watch": "High amount lifts hiss and lets the first pick after silence jump out, by up to 12 dB at amount 100. It is not a limiter.",
     "first_controls": ["amount", "attack", "level"]

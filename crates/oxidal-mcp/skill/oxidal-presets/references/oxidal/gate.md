@@ -34,6 +34,7 @@ The open gate leaves every sample unchanged. It starts closed when a preset load
 - **Before the drive, fuzz and amp: try this first.** A drive or a captured amp mostly makes the guitar's own noise louder. Before it, notes and noise are far apart, so Threshold is easy to set.
 - **After a drive, fuzz or amp** only when that block adds noise itself, or when a distorted note must stop sooner. Notes and noise are close together there, so a Threshold that closes on the noise can also cut the start of a note.
 - **Before delay and reverb.** After them, it cuts off their tails.
+- **Little use when echo or reverb fills the gaps.** The tails cover the noise, so the gate changes almost nothing. Leave it out of those scenes.
 - **Threshold is a level at the gate's own place.** More gain before the gate raises the noise and the notes, so set Threshold again after changing that gain. Scenes with very different gain may each need their own Threshold.
 - **After a fuzz the noise is much louder,** so Threshold is usually far higher there than on a clean guitar. Do not copy a value from one place to the other.
 - **Distortion brings a fading note and its noise closer in level.** A gate before the distortion hears a clearer difference, but cannot quiet noise that the distortion adds later.
@@ -55,6 +56,14 @@ To fade notes in, use Swell. To cut steady rumble or fizz under the notes, use F
 1. Mute the strings. Raise Threshold until the gate closes. The noise peaks must be more than 6 dB under Threshold.
 2. Let a note fade. If its end is cut off, lower Threshold a little, then lengthen Release.
 3. If the silence between notes is too sudden, lower Depth to 20 or 30 dB, so some of the noise stays.
+4. Play the softest part of the song. If notes go missing, lower Threshold. A setting that works for hard riffs can still cut quiet notes.
+
+| Use, before the amp                     | Threshold | Depth | Hold | Release |
+| --------------------------------------- | --------- | ----- | ---- | ------- |
+| High gain, tight stops                  | −60       | 50    | 20   | 80      |
+| Clean or light drive, hardly noticeable | −62       | 24    | 80   | 260     |
+
+Start here with a guitar set by Measure strum, then move Threshold to suit the player's own noise. In a test with one recorded guitar, played 20 dB softer so that its loudest peak was −46 dBFS, a Threshold of −58 cut 0.2% of the notes, −54 cut 7% and −50 cut 31%.
 
 ## Checking a rig
 
