@@ -124,6 +124,66 @@ if (args.includes('--workspace')) {
   }
 });
 
+/** An older helper refuses the whole upload, so the deploy must stop first. */
+for (const [name, change, accepted] of [
+  ['lists every effect', (text) => text, true],
+  [
+    'does not know the newest effect',
+    (text) => text.replace(/^(LV2_EFFECTS = .*), 'pitch'/m, '$1'),
+    false,
+  ],
+])
+  test(`an effect deploy ${accepted ? 'starts' : 'stops before building'} when the installed helper ${name}`, () => {
+    const directory = mkdtempSync(join(tmpdir(), 'oxidal-effect-helper-'));
+    try {
+      mkdirSync(join(directory, 'scripts'));
+      mkdirSync(join(directory, 'bin'));
+      for (const name of ['deploy-local.mjs', 'process.mjs'])
+        copyFileSync(
+          new URL(name, import.meta.url),
+          join(directory, 'scripts', name),
+        );
+      const current = readFileSync(
+        new URL('../os/scripts/development_deploy.py', import.meta.url),
+        'utf8',
+      );
+      const installed = change(current);
+      assert.equal(installed === current, accepted);
+      const helper = join(directory, 'installed-helper');
+      writeFileSync(helper, installed);
+      const built = join(directory, 'docker-called');
+      // The stand-in device runs the real check against the copied helper.
+      const programs = {
+        ssh: `shift\ncommand=$(printf '%s' "$*" | sed "s#/usr/local/sbin/oxidal-development-deploy#${helper}#g")\nexec sh -c "$command"`,
+        sudo: `echo "NOPASSWD: ${helper} lv2 *"`,
+        scp: 'exit 81',
+        docker: `touch "${built}"\nexit 82`,
+      };
+      for (const [name, body] of Object.entries(programs))
+        writeFileSync(join(directory, 'bin', name), `#!/bin/sh\n${body}\n`, {
+          mode: 0o755,
+        });
+      const result = spawnSync(
+        process.execPath,
+        [join(directory, 'scripts/deploy-local.mjs'), 'lv2'],
+        {
+          env: {
+            ...process.env,
+            ...identity,
+            PATH: `${join(directory, 'bin')}:${process.env.PATH}`,
+          },
+          encoding: 'utf8',
+        },
+      );
+      assert.notEqual(result.status, 0, 'The stand-in Docker never builds');
+      assert.equal(existsSync(built), accepted, result.stderr);
+      if (!accepted)
+        assert.match(result.stderr, /Run `pnpm deploy:local helper` once/);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
 /** Build-only must never install a privileged helper on the device.
  * @see docs/development.md
  */

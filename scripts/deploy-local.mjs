@@ -306,11 +306,17 @@ if (
   wanted.has('lv2') &&
   spawnSync('ssh', [
     host,
-    `grep -Fq "'filter', 'pitch'" ${helper} && sudo -n -l | grep -q "${helper} lv2"`,
+    // The helper refuses a whole upload that holds an effect it does not list.
+    [
+      ...effects.map(
+        (effect) => `grep -q "^LV2_EFFECTS = .*'${effect}'" ${helper}`,
+      ),
+      `sudo -n -l | grep -q "${helper} lv2"`,
+    ].join(' && '),
   ]).status !== 0
 )
   throw new Error(
-    'The Pi helper needs the Pitch bundle allowlist. Run `pnpm deploy:local helper` once, then deploy again.',
+    'The Pi helper does not list every Oxidal effect yet. Run `pnpm deploy:local helper` once, then deploy again.',
   );
 
 if (wanted.has('certificate')) {
