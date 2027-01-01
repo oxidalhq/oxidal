@@ -7421,6 +7421,105 @@ test('wide screen: the block box opens routing and every control from its own bu
   await expect(every).toBeHidden();
 });
 
+test('device portrait: the Rig map ends at the bars and full screen has a way out', async ({
+  page,
+  request,
+}, info) => {
+  const epaper = info.project.name === 'boox-air3c';
+  await page.addInitScript((mode) => {
+    localStorage.setItem('oxidal.rig.layout', JSON.stringify('focus'));
+    localStorage.setItem('oxidal.rig.chain-view.2', JSON.stringify('map'));
+    if (mode) localStorage.setItem('oxidal.display', mode);
+  }, epaper && 'epaper');
+  const tone = (id: string, name: string): NativeDraft => ({
+    id,
+    kind: 'native',
+    name,
+    preset: { sha256: 'a'.repeat(64), name: 'Tone', size_bytes: 100 } as Preset,
+    source: { kind: 'original', preset: 'a'.repeat(64) },
+  });
+  const scenes = sceneRig(
+    'canvas',
+    'Two scenes',
+    [tone('clean', 'Clean'), tone('lead', 'Lead')],
+    'prof',
+  );
+  await mockCanvasUnit(
+    page,
+    request,
+    JSON.parse(
+      addSceneEffect(
+        {
+          revision: 'canvas-0',
+          manifest: JSON.parse(scenes.manifest_json),
+        } as never,
+        'lead',
+        canvasEffect('Echo'),
+      ).manifest_json,
+    ),
+    'lead',
+  );
+  await page.goto('/#rig');
+  const map = page.locator('[data-slot="chain-canvas"]');
+  const block = map.locator('[data-block]').first();
+  await expect(block).toBeVisible();
+  if (epaper) {
+    // Zoomed out, an edge thinner than a pixel breaks up into grey dots.
+    await page.getByRole('button', { name: /^Fit rig/ }).click();
+    const edge = () =>
+      block
+        .locator('button')
+        .first()
+        .evaluate((el: HTMLElement) => {
+          const zoom = el.getBoundingClientRect().width / el.offsetWidth;
+          return parseFloat(getComputedStyle(el).borderTopWidth) * zoom;
+        });
+    await expect.poll(edge).toBeGreaterThan(1.3);
+    await expect.poll(edge).toBeLessThan(2);
+  }
+  const readings = page.getByRole('group', { name: 'Signal and processing' });
+  const phone = await readings.isVisible();
+  if (phone || epaper) {
+    // Pan the chain up until a block lies behind the bar.
+    const bar = phone ? readings : page.locator('header').first();
+    const edge = (await bar.boundingBox())!;
+    const at = (await block.boundingBox())!;
+    const up = at.y + at.height / 2 - (edge.y + edge.height / 2);
+    const ground = { x: 6, y: edge.y + edge.height + 200 };
+    await page.mouse.move(ground.x, ground.y);
+    await page.mouse.down();
+    await page.mouse.move(ground.x, ground.y - up / 2, { steps: 4 });
+    await page.mouse.move(ground.x, ground.y - up, { steps: 4 });
+    await page.mouse.up();
+    const moved = (await block.boundingBox())!;
+    expect(Math.abs(moved.y - (at.y - up))).toBeLessThan(4);
+    const ends = await map
+      .locator('[data-slot="canvas-drawing"]')
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().top +
+          parseFloat(getComputedStyle(el).clipPath.replace('inset(', '')),
+      );
+    expect(Math.abs(ends - (edge.y + edge.height))).toBeLessThan(6);
+  }
+  if (!(await page.evaluate(() => document.fullscreenEnabled))) return;
+  await page.evaluate(() => {
+    window.addEventListener(
+      'pointerdown',
+      () => void document.documentElement.requestFullscreen(),
+      { once: true },
+    );
+  });
+  const size = page.viewportSize()!;
+  await page.mouse.click(6, size.height / 2);
+  const leave = page.getByRole('button', { name: 'Exit full screen' });
+  await expect(leave.first()).toBeVisible();
+  await leave.first().click();
+  await expect
+    .poll(() => page.evaluate(() => !!document.fullscreenElement))
+    .toBe(false);
+});
+
 /**
  * Buttons that sit on one line share one height, nothing runs off the screen
  * and no page is wider than the screen, on every main screen. Chain blocks and

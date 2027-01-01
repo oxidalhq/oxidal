@@ -78,7 +78,8 @@ export default defineConfig({
     ...[
       { name: 'fold4-cover', width: 345, height: 883, scale: 2.625 },
       { name: 'fold4-open', width: 690, height: 829, scale: 2.625 },
-      { name: 'boox-air3c', width: 930, height: 1240, scale: 2 },
+      // Its browser draws 1860 x 2480 pixels at three to one, not two.
+      { name: 'boox-air3c', width: 620, height: 827, scale: 3 },
     ].map(({ name, width, height, scale }) => ({
       name,
       ...deviceCoverage,

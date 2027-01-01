@@ -77,8 +77,11 @@
     transparent
   );
 }
+/* E-paper cannot draw a fade: plain paper behind the name, so a zoomed map
+   ends there instead of running through it. */
 [data-display='epaper'] .rf header.rf-overlay::before {
-  display: none;
+  height: calc(3.5rem + var(--pad));
+  background: var(--background);
 }
 .rf footer {
   bottom: var(--pad);

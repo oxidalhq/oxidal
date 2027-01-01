@@ -417,20 +417,22 @@ export function PanZoom({
         }
       }}
     >
-      <div
-        ref={inner}
-        className={cn(
-          'absolute top-0 left-0 w-max origin-top-left',
-          smooth && 'transition-transform duration-300 ease-out',
-        )}
-        style={
-          {
-            transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
-            '--canvas-scale': view.s,
-          } as CSSProperties
-        }
-      >
-        {children}
+      <div data-slot="canvas-drawing" className="absolute inset-0">
+        <div
+          ref={inner}
+          className={cn(
+            'absolute top-0 left-0 w-max origin-top-left',
+            smooth && 'transition-transform duration-300 ease-out',
+          )}
+          style={
+            {
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
+              '--canvas-scale': view.s,
+            } as CSSProperties
+          }
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

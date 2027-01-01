@@ -94,7 +94,7 @@ const preview: Preview = {
         },
         boox: {
           name: 'BOOX (portrait)',
-          styles: { width: '768px', height: '1024px' },
+          styles: { width: '620px', height: '827px' },
         },
         laptop: {
           name: 'Laptop',

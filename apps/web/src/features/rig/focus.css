@@ -104,7 +104,7 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   opacity: 1;
 }
 .focus-rig :is([data-slot='chain-plus'], .route-link:not([data-drop])) button {
-  border: 1px solid var(--wire);
+  border: var(--ink-line, 1px) solid var(--wire);
 }
 .focus-rig [data-slot='chain-plus'] button::before {
   content: '';
@@ -518,7 +518,25 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 .focus-grip [data-slot='preset-actions'] button:enabled {
   color: var(--foreground);
 }
+/* On a small tablet the actions stay beside the name, with Save as its icon:
+   a second row would take the room of the knobs. */
 @container (max-width: 679px) {
+  .focus-grip [data-slot='preset-actions'] > button[aria-label='Save preset'] {
+    width: 44px;
+    padding-inline: 0;
+    font-size: 0;
+    gap: 0;
+    /* The icon is sized by the text, which is gone. */
+    & > svg {
+      width: 16px;
+      height: 16px;
+    }
+  }
+  .focus-grip .focus-scene {
+    max-width: 9.5rem;
+  }
+}
+@container (max-width: 579px) {
   .focus-grip {
     flex-wrap: wrap;
     row-gap: 0;
@@ -535,19 +553,8 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 
 /* Keep the common edit actions together even when the inspector moves. */
 .focus-grip .focus-scene {
-  max-width: 9rem;
+  max-width: 14rem;
   padding-inline: 0.5rem;
-}
-@container (max-width: 420px) {
-  .focus-grip .focus-scene {
-    max-width: 6.5rem;
-  }
-  .focus-grip [data-slot='preset-actions'] > button[aria-label='Save preset'] {
-    width: 44px;
-    padding-inline: 0;
-    font-size: 0;
-    gap: 0;
-  }
 }
 @media (min-width: 1240px) and (min-height: 560px) {
   .focus-top[data-folded='true'] {
@@ -669,6 +676,62 @@ body:has([data-slot='focus-navigation'] .focus-nav-group):has(
     }
   }
 }
+
+/* The chain passes under the header when it is panned or a block on a lower
+   path opens. It fades there; e-paper cannot draw a fade, so it ends there.
+   On a phone it ends below the level readings, which would cut blocks in
+   half. */
+.focus-rig {
+  --bars: 0px;
+}
+[data-display='epaper'] .focus-rig {
+  --bars: 56px;
+}
+:root .focus-rig:has(.compact-rig) {
+  --bars: 162px;
+}
+:root .focus-rig:has(.compact-rig-notice) {
+  --bars: 206px;
+}
+:root .focus-rig:has([data-card='full']):has(.compact-rig) {
+  --bars: 210px;
+}
+:root .focus-rig:has([data-card='full']):has(.compact-rig-notice) {
+  --bars: 254px;
+}
+.focus-stage [data-slot='canvas-drawing'] {
+  clip-path: inset(var(--bars) 0 0);
+}
+/* Too short for the readings: only the header is left. */
+@container (max-height: 400px) {
+  .focus-stage [data-slot='canvas-drawing'] {
+    clip-path: inset(min(var(--bars), 56px) 0 0);
+  }
+}
+/* A small tablet on its side: the panel takes the width, so the block's name
+   and the actions fit in one row. */
+@container (min-width: 768px) and (max-width: 980px) {
+  .focus-inspector:not([data-place='right'], [data-place='free']) {
+    --wide: min(780px, 100% - 72px);
+  }
+}
+/* A narrow window has no room for the guitar and output names beside an open
+   panel: it would cut them in half. */
+@container (max-width: 1180px) {
+  .focus-rig:has(
+      .focus-inspector:not([hidden], [data-place='right'], [data-place='free'])
+    )
+    [data-lane-control] {
+    visibility: hidden;
+  }
+}
+/* On a short screen the knobs come first, not in the middle of the panel. */
+@container (max-height: 640px) {
+  .focus-content [data-slot='block-panel-settings'] {
+    align-content: start;
+  }
+}
+
 /* A preset change: the map before it fades while the next one loads, and the
    next one fades in. Panels rise into place as they open. The display rules in
    theme.css turn all of it off on e-paper. */

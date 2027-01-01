@@ -9,8 +9,12 @@ import { Button } from '../components/ui/button';
 import { cn } from '../lib/cn';
 import { FullscreenContext } from '../lib/fullscreen';
 
-/** Hides the browser's address bar. Not drawn where the browser cannot. */
-export function FullscreenButton({ className }: { className?: string }) {
+/**
+ * Hides the browser's address bar. Not drawn where the browser cannot.
+ * `offClassName` applies only while full screen is off, so a narrow bar can
+ * leave out the way in but never the way out.
+ */
+export function FullscreenButton({ offClassName }: { offClassName?: string }) {
   const fullscreen = useContext(FullscreenContext);
   if (!fullscreen?.toggle) return null;
   const label = fullscreen.on ? 'Exit full screen' : 'Full screen';
@@ -18,7 +22,7 @@ export function FullscreenButton({ className }: { className?: string }) {
     <Button
       variant="ghost"
       size="icon"
-      className={cn('shrink-0', className)}
+      className={cn('shrink-0', !fullscreen.on && offClassName)}
       aria-label={label}
       title={label}
       onClick={fullscreen.toggle}

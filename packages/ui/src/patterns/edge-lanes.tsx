@@ -369,6 +369,7 @@ export function EdgeLane({
       </div>
       {control && (
         <div
+          data-lane-control=""
           className={cn(
             'pointer-events-auto',
             figureBackdrop && 'rounded-lg ' + PANEL,

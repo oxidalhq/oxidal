@@ -751,7 +751,7 @@ function Workspace({
                   value={{ on: whole, toggle: () => setWhole(!whole) }}
                 >
                   <ScreenAwakeButton />
-                  <FullscreenButton className="max-md:hidden" />
+                  <FullscreenButton offClassName="max-md:hidden" />
                 </FullscreenContext.Provider>
               </ScreenAwakeContext.Provider>
             )}

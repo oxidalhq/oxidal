@@ -35,8 +35,9 @@ export function RigHeading({
     <>
       {mainAction}
       <ScreenAwakeButton />
-      {/* A narrow bar has no room; the sun's panel holds it there. */}
-      <FullscreenButton className="max-md:hidden" />
+      {/* A narrow bar has no room for the way in; the sun's panel holds it
+          there. The way out always shows. */}
+      <FullscreenButton offClassName="max-md:hidden" />
     </>
   );
   const slots = useContext(BarSlotContext);

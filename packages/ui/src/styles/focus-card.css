@@ -16,7 +16,7 @@
   justify-content: space-between;
   padding: 16px;
   background: var(--card);
-  box-shadow: 0 3px 0 var(--border);
+  box-shadow: 0 max(3px, 2 * var(--ink-line, 0px)) 0 var(--border);
   border-color: var(--border);
 }
 :is(.rf-graph, .focus-stage) strong {

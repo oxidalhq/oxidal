@@ -679,6 +679,16 @@ export function ChainCanvas({
     if (grown > 0) makeRoom(grown);
     else if (grown < 0) giveBack();
   }, [insetTop, freePan]);
+  // The same when a panel below closes: paths it pushed up under the bars come
+  // back into the room it leaves.
+  const panelHeight = useRef(bottom);
+  useEffect(() => {
+    const freed = panelHeight.current - bottom;
+    panelHeight.current = bottom;
+    if (!freePan) return;
+    if (freed > 0) makeRoom(freed);
+    else if (freed < 0) giveBack();
+  }, [bottom, freePan]);
   const wasRows = useRef(fitRows);
   const refitLayout = useEffectEvent(() => {
     refitPending.current = false;
@@ -1323,704 +1333,716 @@ export function ChainCanvas({
         }
       }}
     >
-      {notes && (
+      {/* A screen may end the drawing below its own bars. The canvas around it
+          still takes every press and drag there. */}
+      <div data-slot="canvas-drawing" className="absolute inset-0">
+        {notes && (
+          <div
+            aria-label="Canvas notes"
+            role="group"
+            data-slot="canvas-notes"
+            data-scale={view.s}
+            className={cn(
+              'pointer-events-none absolute top-0 left-0 z-[15] origin-top-left',
+              smooth &&
+                'transition-transform duration-300 ease-out motion-reduce:transition-none',
+            )}
+            // Notes are measured from IN, which stays put as the chain grows.
+            style={{
+              transform: `translate(${view.x + noteOrigin.x * view.s}px, ${
+                view.y + noteOrigin.y * view.s
+              }px) scale(${view.s})`,
+            }}
+          >
+            {notes.map((note) => (
+              <div
+                key={note.id}
+                className="pointer-events-auto absolute origin-top-left"
+                // Zoomed out, a note keeps a readable size at its place.
+                style={{
+                  left: note.x,
+                  top: note.y,
+                  transform:
+                    noteReadable > 1 ? `scale(${noteReadable})` : undefined,
+                }}
+              >
+                <CanvasNote
+                  note={note}
+                  scale={view.s}
+                  readable={noteReadable}
+                  editable={!!onNotes}
+                  restAfter={noteRestAfter}
+                  onChange={(next) =>
+                    onNotes?.(notes.map((n) => (n.id === next.id ? next : n)))
+                  }
+                  onRemove={() =>
+                    onNotes?.(notes.filter((n) => n.id !== note.id))
+                  }
+                />
+              </div>
+            ))}
+          </div>
+        )}
         <div
-          aria-label="Canvas notes"
-          role="group"
-          data-slot="canvas-notes"
-          data-scale={view.s}
           className={cn(
-            'pointer-events-none absolute top-0 left-0 z-[15] origin-top-left',
+            'absolute top-0 left-0 origin-top-left',
             smooth &&
               'transition-transform duration-300 ease-out motion-reduce:transition-none',
           )}
-          // Notes are measured from IN, which stays put as the chain grows.
           style={{
-            transform: `translate(${view.x + noteOrigin.x * view.s}px, ${
-              view.y + noteOrigin.y * view.s
-            }px) scale(${view.s})`,
+            width: lay.w,
+            height: lay.h,
+            transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
+            ['--canvas-scale' as string]: view.s,
           }}
         >
-          {notes.map((note) => (
-            <div
-              key={note.id}
-              className="pointer-events-auto absolute origin-top-left"
-              // Zoomed out, a note keeps a readable size at its place.
-              style={{
-                left: note.x,
-                top: note.y,
-                transform:
-                  noteReadable > 1 ? `scale(${noteReadable})` : undefined,
-              }}
-            >
-              <CanvasNote
-                note={note}
-                scale={view.s}
-                readable={noteReadable}
-                editable={!!onNotes}
-                restAfter={noteRestAfter}
-                onChange={(next) =>
-                  onNotes?.(notes.map((n) => (n.id === next.id ? next : n)))
-                }
-                onRemove={() =>
-                  onNotes?.(notes.filter((n) => n.id !== note.id))
-                }
-              />
-            </div>
-          ))}
-        </div>
-      )}
-      <div
-        className={cn(
-          'absolute top-0 left-0 origin-top-left',
-          smooth &&
-            'transition-transform duration-300 ease-out motion-reduce:transition-none',
-        )}
-        style={{
-          width: lay.w,
-          height: lay.h,
-          transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
-        }}
-      >
-        <svg
-          className="absolute inset-0"
-          style={
-            onPosition
-              ? { overflow: 'visible', pointerEvents: 'none' }
-              : undefined
-          }
-          width={lay.w}
-          height={lay.h}
-          aria-hidden
-        >
-          <defs>
-            {[
-              ['arrow', 'var(--color-muted-foreground)'],
-              ['arrowHi', 'var(--color-foreground)'],
-            ].map(([id, c]) => (
-              <marker
-                key={id}
-                id={`chain-${id}`}
-                viewBox="0 0 10 10"
-                refX="9"
-                refY="5"
-                markerWidth={freePan ? 14 : 9}
-                markerHeight={freePan ? 14 : 9}
-                markerUnits="userSpaceOnUse"
-                orient="auto"
-              >
+          <svg
+            className="absolute inset-0"
+            style={
+              onPosition
+                ? { overflow: 'visible', pointerEvents: 'none' }
+                : undefined
+            }
+            width={lay.w}
+            height={lay.h}
+            aria-hidden
+          >
+            <defs>
+              {[
+                ['arrow', 'var(--color-muted-foreground)'],
+                ['arrowHi', 'var(--color-foreground)'],
+              ].map(([id, c]) => (
+                <marker
+                  key={id}
+                  id={`chain-${id}`}
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth={freePan ? 14 : 9}
+                  markerHeight={freePan ? 14 : 9}
+                  markerUnits="userSpaceOnUse"
+                  orient="auto"
+                >
+                  <path
+                    d="M1.5 1.5 L8.5 5 L1.5 8.5"
+                    fill="none"
+                    stroke={c}
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </marker>
+              ))}
+            </defs>
+            {edges.map(([a, b]) => {
+              const p = byId(a);
+              const q = byId(b);
+              const { d } = edgeShape(p, q, lay);
+              const hi = selected === a || selected === b;
+              const faded = dim(p) || dim(q) || !lay.reach.has(a);
+              const scene =
+                tintWires &&
+                !faded &&
+                !off?.(a) &&
+                !off?.(b) &&
+                (tint?.(a) ?? tint?.(b));
+              const ink = hi
+                ? 'var(--color-foreground)'
+                : 'var(--color-muted-foreground)';
+              const dropTarget =
+                !!onPosition && moving?.over?.[0] === a && moving.over[1] === b;
+              return (
                 <path
-                  d="M1.5 1.5 L8.5 5 L1.5 8.5"
+                  key={`${a}-${b}`}
+                  d={d}
+                  data-edge-from={a}
+                  data-edge-to={b}
+                  data-faded={faded || undefined}
+                  data-flow={(flowing && !faded) || undefined}
+                  data-in-scene={scene ? true : undefined}
+                  data-drop-preview={dropTarget || undefined}
+                  data-line-new={arrived.lines.has(`${a}>${b}`) || undefined}
                   fill="none"
-                  stroke={c}
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                  strokeWidth={dropTarget ? 3 : hi ? 1.75 : 1.25}
+                  strokeDasharray="5 5"
+                  markerEnd={`url(#chain-${hi ? 'arrowHi' : 'arrow'})`}
+                  style={{
+                    stroke: dropTarget
+                      ? 'var(--color-brand)'
+                      : scene
+                        ? `color-mix(in oklab, ${scene} ${hi ? 32 : 56}%, ${ink})`
+                        : ink,
+                    opacity: dropTarget ? 1 : faded ? 0.2 : hi ? 0.85 : 0.5,
+                  }}
                 />
-              </marker>
-            ))}
-          </defs>
-          {edges.map(([a, b]) => {
-            const p = byId(a);
-            const q = byId(b);
-            const { d } = edgeShape(p, q, lay);
-            const hi = selected === a || selected === b;
-            const faded = dim(p) || dim(q) || !lay.reach.has(a);
-            const scene =
-              tintWires &&
-              !faded &&
-              !off?.(a) &&
-              !off?.(b) &&
-              (tint?.(a) ?? tint?.(b));
-            const ink = hi
-              ? 'var(--color-foreground)'
-              : 'var(--color-muted-foreground)';
-            const dropTarget =
-              !!onPosition && moving?.over?.[0] === a && moving.over[1] === b;
-            return (
-              <path
-                key={`${a}-${b}`}
-                d={d}
-                data-edge-from={a}
-                data-edge-to={b}
-                data-flow={(flowing && !faded) || undefined}
-                data-in-scene={scene ? true : undefined}
-                data-drop-preview={dropTarget || undefined}
-                data-line-new={arrived.lines.has(`${a}>${b}`) || undefined}
-                fill="none"
-                strokeWidth={dropTarget ? 3 : hi ? 1.75 : 1.25}
-                strokeDasharray="5 5"
-                markerEnd={`url(#chain-${hi ? 'arrowHi' : 'arrow'})`}
-                style={{
-                  stroke: dropTarget
-                    ? 'var(--color-brand)'
-                    : scene
-                      ? `color-mix(in oklab, ${scene} ${hi ? 32 : 56}%, ${ink})`
-                      : ink,
-                  opacity: dropTarget ? 1 : faded ? 0.2 : hi ? 0.85 : 0.5,
-                }}
-              />
-            );
-          })}
-        </svg>
+              );
+            })}
+          </svg>
 
-        {editable &&
-          edges.map(([a, b]) => {
-            if (far && !moving && !plusAlways?.([a, b])) return null;
-            const p = byId(a);
-            const q = byId(b);
-            const { x, y } = edgeMid(p, q, lay);
-            const open = menu?.edge[0] === a && menu.edge[1] === b;
-            const target = moving?.over?.[0] === a && moving.over[1] === b;
+          {editable &&
+            edges.map(([a, b]) => {
+              if (far && !moving && !plusAlways?.([a, b])) return null;
+              const p = byId(a);
+              const q = byId(b);
+              const { x, y } = edgeMid(p, q, lay);
+              const open = menu?.edge[0] === a && menu.edge[1] === b;
+              const target = moving?.over?.[0] === a && moving.over[1] === b;
+              return (
+                <div
+                  key={`+${a}-${b}`}
+                  data-slot="chain-plus"
+                  data-pulse={target || undefined}
+                  className="absolute z-10"
+                  style={{ left: x, top: y }}
+                >
+                  {(onInsert || onBranch || onPlus) &&
+                    (plusAllowed?.([a, b]) ?? true) && (
+                      <button
+                        data-preset-gap={plusDropKey?.([a, b])}
+                        aria-label={
+                          plusLabel?.([a, b]) ??
+                          `Add a block between ${p.name} and ${q.name}`
+                        }
+                        onClick={() =>
+                          onPlus
+                            ? onPlus([a, b])
+                            : setMenu(
+                                open ? null : { edge: [a, b], mode: 'menu' },
+                              )
+                        }
+                        className={cn(
+                          'absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-dashed border-border bg-background text-muted-foreground transition-opacity hover:border-foreground hover:text-foreground focus-visible:opacity-100',
+                          target
+                            ? 'scale-150 border-brand bg-brand/15 text-foreground opacity-100'
+                            : moving
+                              ? 'opacity-90'
+                              : open
+                                ? 'opacity-100'
+                                : 'opacity-50 hover:opacity-100',
+                        )}
+                      >
+                        <Plus className="size-3" />
+                      </button>
+                    )}
+                  {!(onInsert || onBranch || onPlus) && moving && (
+                    <span
+                      className={cn(
+                        'absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed',
+                        target
+                          ? 'scale-150 border-brand bg-brand/15'
+                          : 'border-border',
+                      )}
+                    />
+                  )}
+                  {open && menu && (
+                    <div
+                      role="dialog"
+                      aria-label="On this connection"
+                      className="shadow-xl absolute top-4 left-0 z-30 w-64 origin-top-left rounded-xl border border-border bg-popover p-2 text-popover-foreground"
+                      style={{ transform: `scale(${1 / view.s})` }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                    >
+                      {menu.mode === 'menu' ? (
+                        <div className="grid gap-0.5 text-sm">
+                          <Eyebrow className="px-2 py-1">
+                            {p.name} → {q.name}
+                          </Eyebrow>
+                          {onInsert && (
+                            <button
+                              className="flex items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-accent"
+                              onClick={() =>
+                                setMenu({ edge: [a, b], mode: 'insert' })
+                              }
+                            >
+                              <Plus className="size-4" /> Add a block here
+                            </button>
+                          )}
+                          {onBranch && (
+                            <button
+                              className="flex items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-accent"
+                              onClick={() =>
+                                setMenu({ edge: [a, b], mode: 'branch' })
+                              }
+                            >
+                              <GitFork className="size-4" /> Branch a parallel
+                              path here
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="grid gap-2">
+                          <Eyebrow className="px-1">
+                            {menu.mode === 'insert'
+                              ? 'Add a block between'
+                              : 'New parallel path with'}{' '}
+                            {p.name} and {q.name}
+                          </Eyebrow>
+                          <Choices
+                            choices={choices}
+                            onPick={(c) => {
+                              (menu.mode === 'insert' ? onInsert : onBranch)?.(
+                                [a, b],
+                                c,
+                              );
+                              setMenu(null);
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+          {lanes.map((l) => {
+            const laneNodes = nodes.filter((n) => n.lane === l);
+            const first = laneNodes.reduce((m, n) =>
+              lay.col[n.id]! < lay.col[m.id]! ? n : m,
+            );
             return (
               <div
-                key={`+${a}-${b}`}
-                data-slot="chain-plus"
-                data-pulse={target || undefined}
-                className="absolute z-10"
-                style={{ left: x, top: y }}
-              >
-                {(onInsert || onBranch || onPlus) &&
-                  (plusAllowed?.([a, b]) ?? true) && (
-                    <button
-                      data-preset-gap={plusDropKey?.([a, b])}
-                      aria-label={
-                        plusLabel?.([a, b]) ??
-                        `Add a block between ${p.name} and ${q.name}`
-                      }
-                      onClick={() =>
-                        onPlus
-                          ? onPlus([a, b])
-                          : setMenu(
-                              open ? null : { edge: [a, b], mode: 'menu' },
-                            )
-                      }
-                      className={cn(
-                        'absolute grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-dashed border-border bg-background text-muted-foreground transition-opacity hover:border-foreground hover:text-foreground focus-visible:opacity-100',
-                        target
-                          ? 'scale-150 border-brand bg-brand/15 text-foreground opacity-100'
-                          : moving
-                            ? 'opacity-90'
-                            : open
-                              ? 'opacity-100'
-                              : 'opacity-50 hover:opacity-100',
-                      )}
-                    >
-                      <Plus className="size-3" />
-                    </button>
-                  )}
-                {!(onInsert || onBranch || onPlus) && moving && (
-                  <span
-                    className={cn(
-                      'absolute size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed',
-                      target
-                        ? 'scale-150 border-brand bg-brand/15'
-                        : 'border-border',
-                    )}
-                  />
+                key={l}
+                className={cn(
+                  'shadow-sm absolute flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px]',
+                  far && 'opacity-0',
                 )}
-                {open && menu && (
-                  <div
-                    role="dialog"
-                    aria-label="On this connection"
-                    className="shadow-xl absolute top-4 left-0 z-30 w-64 origin-top-left rounded-xl border border-border bg-popover p-2 text-popover-foreground"
-                    style={{ transform: `scale(${1 / view.s})` }}
-                    onPointerDown={(e) => e.stopPropagation()}
-                  >
-                    {menu.mode === 'menu' ? (
-                      <div className="grid gap-0.5 text-sm">
-                        <Eyebrow className="px-2 py-1">
-                          {p.name} → {q.name}
-                        </Eyebrow>
-                        {onInsert && (
-                          <button
-                            className="flex items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-accent"
-                            onClick={() =>
-                              setMenu({ edge: [a, b], mode: 'insert' })
-                            }
-                          >
-                            <Plus className="size-4" /> Add a block here
-                          </button>
-                        )}
-                        {onBranch && (
-                          <button
-                            className="flex items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-accent"
-                            onClick={() =>
-                              setMenu({ edge: [a, b], mode: 'branch' })
-                            }
-                          >
-                            <GitFork className="size-4" /> Branch a parallel
-                            path here
-                          </button>
-                        )}
-                      </div>
-                    ) : (
-                      <div className="grid gap-2">
-                        <Eyebrow className="px-1">
-                          {menu.mode === 'insert'
-                            ? 'Add a block between'
-                            : 'New parallel path with'}{' '}
-                          {p.name} and {q.name}
-                        </Eyebrow>
-                        <Choices
-                          choices={choices}
-                          onPick={(c) => {
-                            (menu.mode === 'insert' ? onInsert : onBranch)?.(
-                              [a, b],
-                              c,
-                            );
-                            setMenu(null);
-                          }}
-                        />
-                      </div>
+                style={{
+                  left: nodeX(first, lay) - (graph.cardSize ? 0 : 60),
+                  top:
+                    nodeY(first) -
+                    (graph.cardSize ? graph.cardSize.height / 2 + 20 : 66),
+                  transform: graph.cardSize
+                    ? 'translate(-50%, -100%)'
+                    : undefined,
+                }}
+              >
+                <span className="font-semibold">
+                  {laneLabel ? laneLabel(l) : `Path ${l + 1}`}
+                </span>
+                {onToggleSolo && (
+                  <button
+                    aria-pressed={!!solo[l]}
+                    aria-label={`Solo path ${l + 1}`}
+                    onClick={() => onToggleSolo(l)}
+                    className={cn(
+                      'rounded px-1 font-mono font-bold',
+                      solo[l]
+                        ? 'bg-brand text-brand-foreground'
+                        : 'text-muted-foreground hover:bg-accent',
                     )}
-                  </div>
+                  >
+                    S
+                  </button>
+                )}
+                {onToggleMute && (
+                  <button
+                    aria-pressed={!!muted[l]}
+                    aria-label={`Mute path ${l + 1}`}
+                    onClick={() => onToggleMute(l)}
+                    className={cn(
+                      'rounded px-1 font-mono font-bold',
+                      muted[l]
+                        ? 'bg-foreground text-background'
+                        : 'text-muted-foreground hover:bg-accent',
+                    )}
+                  >
+                    M
+                  </button>
                 )}
               </div>
             );
           })}
 
-        {lanes.map((l) => {
-          const laneNodes = nodes.filter((n) => n.lane === l);
-          const first = laneNodes.reduce((m, n) =>
-            lay.col[n.id]! < lay.col[m.id]! ? n : m,
-          );
-          return (
-            <div
-              key={l}
-              className={cn(
-                'shadow-sm absolute flex items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-[11px]',
-                far && 'opacity-0',
-              )}
-              style={{
-                left: nodeX(first, lay) - (graph.cardSize ? 0 : 60),
-                top:
-                  nodeY(first) -
-                  (graph.cardSize ? graph.cardSize.height / 2 + 20 : 66),
-                transform: graph.cardSize
-                  ? 'translate(-50%, -100%)'
-                  : undefined,
-              }}
-            >
-              <span className="font-semibold">
-                {laneLabel ? laneLabel(l) : `Path ${l + 1}`}
-              </span>
-              {onToggleSolo && (
-                <button
-                  aria-pressed={!!solo[l]}
-                  aria-label={`Solo path ${l + 1}`}
-                  onClick={() => onToggleSolo(l)}
-                  className={cn(
-                    'rounded px-1 font-mono font-bold',
-                    solo[l]
-                      ? 'bg-brand text-brand-foreground'
-                      : 'text-muted-foreground hover:bg-accent',
-                  )}
-                >
-                  S
-                </button>
-              )}
-              {onToggleMute && (
-                <button
-                  aria-pressed={!!muted[l]}
-                  aria-label={`Mute path ${l + 1}`}
-                  onClick={() => onToggleMute(l)}
-                  className={cn(
-                    'rounded px-1 font-mono font-bold',
-                    muted[l]
-                      ? 'bg-foreground text-background'
-                      : 'text-muted-foreground hover:bg-accent',
-                  )}
-                >
-                  M
-                </button>
-              )}
-            </div>
-          );
-        })}
-
-        {nodes.map((n) => {
-          const sel = selected === n.id;
-          const cap = n.kind === 'cap';
-          // A free slot is round like a joint, but it can be pressed.
-          const slot = n.kind === 'slot';
-          const round = cap || slot;
-          const custom = endpoint(n) ? n.id.toUpperCase() : nodeContent?.(n);
-          const info = round ? undefined : card?.(n.id);
-          const on = info?.on ?? true;
-          const mark = !cap && tint?.(n.id);
-          return (
-            <div
-              key={n.id}
-              className={cn(
-                'group/node absolute -translate-x-1/2 -translate-y-1/2',
-                round ? 'size-10' : 'h-14',
-                (dim(n) ||
-                  (!freePan && off?.(n.id)) ||
-                  (!onPosition && moving?.id === n.id)) &&
-                  'opacity-30',
-              )}
-              data-slot="chain-node"
-              data-actions={!!actionsOf(n) || undefined}
-              data-block={custom && !round ? n.id : undefined}
-              data-in-scene={mark ? true : undefined}
-              data-dragging={
-                onPosition && moving?.id === n.id
-                  ? moving.reorder
-                    ? 'order'
-                    : 'position'
-                  : undefined
-              }
-              data-settle={arrived.blocks.has(n.id) || undefined}
-              style={{
-                left: nodeX(n, lay),
-                top: nodeY(n),
-                width: round ? undefined : lay.cardWidth,
-              }}
-            >
-              {beat &&
-                cap &&
-                (n.id.toLowerCase() === 'in' ||
-                  n.id.toLowerCase() === 'out') && (
-                  <span
-                    key={beat.count}
-                    aria-hidden="true"
-                    data-beat-ring
-                    data-strong={beat.strong || undefined}
-                    className="pointer-events-none absolute inset-0 rounded-full"
-                  />
+          {nodes.map((n) => {
+            const sel = selected === n.id;
+            const cap = n.kind === 'cap';
+            // A free slot is round like a joint, but it can be pressed.
+            const slot = n.kind === 'slot';
+            const round = cap || slot;
+            const custom = endpoint(n) ? n.id.toUpperCase() : nodeContent?.(n);
+            const info = round ? undefined : card?.(n.id);
+            const on = info?.on ?? true;
+            const mark = !cap && tint?.(n.id);
+            return (
+              <div
+                key={n.id}
+                className={cn(
+                  'group/node absolute -translate-x-1/2 -translate-y-1/2',
+                  round ? 'size-10' : 'h-14',
+                  (dim(n) ||
+                    (!freePan && off?.(n.id)) ||
+                    (!onPosition && moving?.id === n.id)) &&
+                    'opacity-30',
                 )}
-              <button
-                data-endpoint={endpoint(n) ? n.id : undefined}
-                data-junction={freePan ? n.junction : undefined}
-                disabled={
-                  freePan && cap && !endpoint(n) && !canPositionJunction(n)
+                data-slot="chain-node"
+                data-actions={!!actionsOf(n) || undefined}
+                data-block={custom && !round ? n.id : undefined}
+                data-in-scene={mark ? true : undefined}
+                data-dragging={
+                  onPosition && moving?.id === n.id
+                    ? moving.reorder
+                      ? 'order'
+                      : 'position'
+                    : undefined
                 }
-                aria-description={
-                  [
-                    custom && info?.preview,
-                    endpoint(n)
-                      ? 'Drag horizontally or use Alt and an arrow key to stretch the rig. Select to open levels.'
-                      : canPositionJunction(n)
-                        ? 'Drag or use Alt and an arrow key to position this junction.'
-                        : onPosition && canMove(n)
-                          ? 'Drag the card to position it. Drag the six dots or use Alt and an arrow key to change signal order.'
-                          : onPosition && !disabled && n.kind === 'block'
-                            ? 'Drag the card to position it.'
-                            : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ') || undefined
-                }
-                onPointerDown={(e) => startMove(e, n)}
-                onKeyDown={(e) => {
-                  if (
-                    (!onKeyMove && !canPositionJunction(n)) ||
-                    disabled ||
-                    !e.altKey
-                  )
-                    return;
-                  const directions = {
-                    ArrowLeft: 'left',
-                    ArrowRight: 'right',
-                    ArrowUp: 'up',
-                    ArrowDown: 'down',
-                  } as const;
-                  const key = directions[e.key as keyof typeof directions];
-                  if (!key) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (canPositionJunction(n)) {
-                    const dx = key === 'left' ? -40 : key === 'right' ? 40 : 0;
-                    const dy = key === 'up' ? -40 : key === 'down' ? 40 : 0;
-                    onPosition?.(
-                      n.id,
-                      {
-                        x: (n.offset?.x ?? 0) + dx,
-                        y: (n.offset?.y ?? 0) + dy,
-                      },
-                      'end',
-                    );
-                  } else if (endpoint(n)) {
-                    if (key === 'left' || key === 'right')
+                data-settle={arrived.blocks.has(n.id) || undefined}
+                style={{
+                  left: nodeX(n, lay),
+                  top: nodeY(n),
+                  width: round ? undefined : lay.cardWidth,
+                }}
+              >
+                {beat &&
+                  cap &&
+                  (n.id.toLowerCase() === 'in' ||
+                    n.id.toLowerCase() === 'out') && (
+                    <span
+                      key={beat.count}
+                      aria-hidden="true"
+                      data-beat-ring
+                      data-strong={beat.strong || undefined}
+                      className="pointer-events-none absolute inset-0 rounded-full"
+                    />
+                  )}
+                <button
+                  data-endpoint={endpoint(n) ? n.id : undefined}
+                  data-junction={freePan ? n.junction : undefined}
+                  disabled={
+                    freePan && cap && !endpoint(n) && !canPositionJunction(n)
+                  }
+                  aria-description={
+                    [
+                      custom && info?.preview,
+                      endpoint(n)
+                        ? 'Drag horizontally or use Alt and an arrow key to stretch the rig. Select to open levels.'
+                        : canPositionJunction(n)
+                          ? 'Drag or use Alt and an arrow key to position this junction.'
+                          : onPosition && canMove(n)
+                            ? 'Drag the card to position it. Drag the six dots or use Alt and an arrow key to change signal order.'
+                            : onPosition && !disabled && n.kind === 'block'
+                              ? 'Drag the card to position it.'
+                              : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || undefined
+                  }
+                  onPointerDown={(e) => startMove(e, n)}
+                  onKeyDown={(e) => {
+                    if (
+                      (!onKeyMove && !canPositionJunction(n)) ||
+                      disabled ||
+                      !e.altKey
+                    )
+                      return;
+                    const directions = {
+                      ArrowLeft: 'left',
+                      ArrowRight: 'right',
+                      ArrowUp: 'up',
+                      ArrowDown: 'down',
+                    } as const;
+                    const key = directions[e.key as keyof typeof directions];
+                    if (!key) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (canPositionJunction(n)) {
+                      const dx =
+                        key === 'left' ? -40 : key === 'right' ? 40 : 0;
+                      const dy = key === 'up' ? -40 : key === 'down' ? 40 : 0;
                       onPosition?.(
                         n.id,
                         {
-                          x: (n.offset?.x ?? 0) + (key === 'left' ? -40 : 40),
-                          y: 0,
+                          x: (n.offset?.x ?? 0) + dx,
+                          y: (n.offset?.y ?? 0) + dy,
                         },
                         'end',
                       );
-                  } else onKeyMove?.(n.id, key);
-                }}
-                style={
-                  // Keep the outer ends legible on a long fitted rig. Anchor the
-                  // edge facing the wire so the adjacent insert stays usable.
-                  endpoint(n) && view.s < 1
-                    ? {
-                        transformOrigin:
-                          n.id === 'in' ? 'right center' : 'left center',
-                        transform: 'scale(' + 1 / view.s + ')',
-                      }
-                    : mark
+                    } else if (endpoint(n)) {
+                      if (key === 'left' || key === 'right')
+                        onPosition?.(
+                          n.id,
+                          {
+                            x: (n.offset?.x ?? 0) + (key === 'left' ? -40 : 40),
+                            y: 0,
+                          },
+                          'end',
+                        );
+                    } else onKeyMove?.(n.id, key);
+                  }}
+                  style={
+                    // Keep the outer ends legible on a long fitted rig. Anchor the
+                    // edge facing the wire so the adjacent insert stays usable.
+                    endpoint(n) && view.s < 1
                       ? {
-                          borderColor: mark,
-                          backgroundColor: sel
-                            ? undefined
-                            : `color-mix(in oklab, ${mark} 12%, var(--color-card))`,
+                          transformOrigin:
+                            n.id === 'in' ? 'right center' : 'left center',
+                          transform: 'scale(' + 1 / view.s + ')',
                         }
-                      : undefined
-                }
-                onClick={() => choose(n)}
-                aria-pressed={sel}
-                aria-label={
-                  endpoint(n)
-                    ? n.id === 'in'
-                      ? 'IN · Input levels'
-                      : 'OUT · Output levels'
-                    : canPositionJunction(n)
-                      ? n.junction === 'split'
-                        ? 'Split junction'
-                        : 'Merge junction'
-                      : custom
-                        ? undefined
-                        : round
-                          ? n.name
-                          : [
-                              n.name,
-                              info?.caption,
-                              info?.preview,
-                              !on && 'Off',
-                              on && info?.unsaved && 'Unsaved',
-                              info?.load === 'loading' && 'Loading',
-                              info?.load === 'failed' && 'Failed to load',
-                              info?.sceneMark && 'changed by this scene',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')
-                }
-                title={
-                  endpoint(n)
-                    ? 'Drag to stretch the chain · Click for levels'
-                    : canPositionJunction(n)
-                      ? onJunction
-                        ? 'Drag to position · Click for paths'
-                        : 'Drag to position this junction'
-                      : canMove(n) && !actionsOf(n)
-                        ? onPosition
-                          ? [
-                              n.name,
-                              info?.caption,
-                              info?.preview,
-                              'Drag to position. Use the six dots to change signal order.',
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')
-                          : 'Drag onto a line to move it'
-                        : undefined
-                }
-                className={cn(
-                  'group/block relative size-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  endpoint(n) &&
-                    'cursor-ew-resize touch-none text-[13px]! after:absolute after:-inset-1 hover:border-brand hover:text-brand',
-                  canPositionJunction(n) && 'cursor-move touch-none',
-                  onPosition && !disabled && !round
-                    ? moving?.id === n.id && moving.reorder
-                      ? 'cursor-grabbing'
-                      : 'cursor-move'
-                    : canMove(n) && 'cursor-grab active:cursor-grabbing',
-                  slot
-                    ? 'grid place-items-center rounded-full border-2 border-dashed border-input bg-background text-muted-foreground hover:border-foreground hover:text-foreground'
-                    : cap
-                      ? cn(
-                          'grid place-items-center rounded-full bg-background font-mono text-[11px] font-bold',
-                          freePan && (endpoint(n) || n.junction)
-                            ? 'border border-wire text-muted-foreground hover:border-brand hover:text-brand'
-                            : 'border-2 border-foreground',
-                        )
-                      : cn(
-                          'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 rounded-pad border px-2.5 text-left transition-[background-color,box-shadow] duration-[var(--duration-fast)]',
-                          sel
-                            ? 'border-foreground bg-foreground text-background shadow-raised'
-                            : 'border-input bg-card hover:bg-accent',
-                          (!on || (freePan && off?.(n.id))) && 'border-dashed',
-                          // Selected keeps its light ink on the dark card.
-                          !on && !sel && 'text-muted-foreground',
-                        ),
-                )}
-              >
-                {canMove(n) && !gripInBar(n) && (
-                  <DragGrip selected={sel} reorder={!!onPosition} />
-                )}
-                {custom ??
-                  (slot ? (
-                    <Plus aria-hidden="true" className="size-4" />
-                  ) : cap ? (
-                    n.name
-                  ) : (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          'relative grid size-9 place-items-center rounded-lg border [&_img]:size-full [&_img]:rounded-md [&_img]:object-cover [&_svg]:size-5',
-                          sel
-                            ? 'border-background/40 bg-background/10'
-                            : 'border-border bg-background',
-                          !on && 'border-dashed [&_svg]:opacity-60',
-                        )}
-                      >
-                        {face?.(n.id) ?? (
-                          <BlockGlyph glyph={n.glyph!} className="size-5" />
-                        )}
-                        <Led
-                          kind={
-                            !info?.kind || info.kind === 'other'
-                              ? info
-                                ? 'lv2'
-                                : 'amp'
-                              : info.kind
+                      : mark
+                        ? {
+                            borderColor: mark,
+                            backgroundColor: sel
+                              ? undefined
+                              : `color-mix(in oklab, ${mark} 12%, var(--color-card))`,
                           }
-                          on={on}
-                          className={cn(
-                            'absolute -top-1 -right-1 size-2.5',
-                            sel && 'border-background',
-                          )}
-                        />
-                      </span>
-                      <span className="grid min-w-0">
-                        <span className="truncate text-sm font-semibold">
-                          {n.name}
-                        </span>
-                        {/* Spaces between the lines (a grid draws none) keep the
-                          visible words matching the block's spoken name. */}
-                        {info?.caption && ' '}
-                        {info?.caption && !info.readings?.length && (
-                          <span
-                            className={cn(
-                              'truncate small-caps text-xs',
-                              sel
-                                ? 'text-background/70'
-                                : 'text-muted-foreground',
-                            )}
-                          >
-                            {info.caption}
-                          </span>
-                        )}
-                        {info?.preview && ' '}
-                        {info?.readings?.length ? (
-                          <BlockReadings readings={info.readings} compact />
-                        ) : (
-                          info?.preview && (
-                            <span
-                              className={cn(
-                                'truncate font-mono text-xs tabular-nums',
-                                sel
-                                  ? 'text-background/80'
-                                  : 'text-foreground/80',
-                              )}
-                            >
-                              {info.preview}
-                            </span>
-                          )
-                        )}
-                      </span>
-                      {(!on || info?.unsaved || info?.load) && ' '}
-                      {(!on || info?.unsaved || info?.load) && (
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'absolute -top-2 right-2 rounded-full border px-1.5 small-caps text-2xs leading-4 font-medium',
-                            info?.load === 'failed'
-                              ? 'border-destructive bg-background text-destructive'
-                              : sel
-                                ? 'border-background/60 bg-foreground text-background'
-                                : !on || info?.load
-                                  ? 'border-border bg-background text-muted-foreground'
-                                  : 'border-brand bg-background text-foreground',
-                            info?.load === 'loading' &&
-                              'motion-safe:animate-pulse',
-                          )}
-                        >
-                          {info?.load === 'failed'
-                            ? 'Failed'
-                            : info?.load === 'loading'
-                              ? 'Loading'
-                              : !on
-                                ? 'Off'
-                                : 'Unsaved'}
-                        </span>
-                      )}
-                      {info?.sceneMark && (
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'absolute bottom-1 left-1 size-1.5 rotate-45',
-                            sel ? 'bg-background' : 'bg-foreground',
-                          )}
-                        />
-                      )}
-                    </>
-                  ))}
-              </button>
-              {actionsOf(n) && (
-                <span
-                  data-slot="block-bar"
-                  // One pill across the block's top edge, whatever border the
-                  // block has.
-                  style={{ scale: actionScale }}
+                        : undefined
+                  }
+                  onClick={() => choose(n)}
+                  aria-pressed={sel}
+                  aria-label={
+                    endpoint(n)
+                      ? n.id === 'in'
+                        ? 'IN · Input levels'
+                        : 'OUT · Output levels'
+                      : canPositionJunction(n)
+                        ? n.junction === 'split'
+                          ? 'Split junction'
+                          : 'Merge junction'
+                        : custom
+                          ? undefined
+                          : round
+                            ? n.name
+                            : [
+                                n.name,
+                                info?.caption,
+                                info?.preview,
+                                !on && 'Off',
+                                on && info?.unsaved && 'Unsaved',
+                                info?.load === 'loading' && 'Loading',
+                                info?.load === 'failed' && 'Failed to load',
+                                info?.sceneMark && 'changed by this scene',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')
+                  }
+                  title={
+                    endpoint(n)
+                      ? 'Drag to stretch the chain · Click for levels'
+                      : canPositionJunction(n)
+                        ? onJunction
+                          ? 'Drag to position · Click for paths'
+                          : 'Drag to position this junction'
+                        : canMove(n) && !actionsOf(n)
+                          ? onPosition
+                            ? [
+                                n.name,
+                                info?.caption,
+                                info?.preview,
+                                'Drag to position. Use the six dots to change signal order.',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')
+                            : 'Drag onto a line to move it'
+                          : undefined
+                  }
                   className={cn(
-                    'pointer-events-none absolute top-0 left-1/2 z-10 flex h-8 -translate-x-1/2 -translate-y-1/2 divide-x divide-border overflow-hidden rounded-full border border-input bg-card text-muted-foreground opacity-0 shadow-raised transition-opacity duration-[var(--duration-fast)] group-focus-within/node:pointer-events-auto group-focus-within/node:opacity-100 group-hover/node:pointer-events-auto group-hover/node:opacity-100 group-data-[dragging=order]/node:opacity-100 group-data-[dragging=position]/node:opacity-0! motion-reduce:transition-none [&>*]:grid [&>*]:w-9 [&>*]:place-items-center [&>*]:outline-none [&>*]:focus-visible:ring-2 [&>*]:focus-visible:ring-ring [&>*]:focus-visible:ring-inset',
-                    // Too small for a finger; the open panel has both actions.
-                    '[@media(hover:none)]:hidden',
+                    'group/block relative size-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    endpoint(n) &&
+                      'cursor-ew-resize touch-none text-[13px]! after:absolute after:-inset-1 hover:border-brand hover:text-brand',
+                    canPositionJunction(n) && 'cursor-move touch-none',
+                    onPosition && !disabled && !round
+                      ? moving?.id === n.id && moving.reorder
+                        ? 'cursor-grabbing'
+                        : 'cursor-move'
+                      : canMove(n) && 'cursor-grab active:cursor-grabbing',
+                    slot
+                      ? 'grid place-items-center rounded-full border-2 border-dashed border-input bg-background text-muted-foreground hover:border-foreground hover:text-foreground'
+                      : cap
+                        ? cn(
+                            'grid place-items-center rounded-full bg-background font-mono text-[11px] font-bold',
+                            freePan && (endpoint(n) || n.junction)
+                              ? 'border border-wire text-muted-foreground hover:border-brand hover:text-brand'
+                              : 'border-2 border-foreground',
+                          )
+                        : cn(
+                            'grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 rounded-pad border px-2.5 text-left transition-[background-color,box-shadow] duration-[var(--duration-fast)]',
+                            sel
+                              ? 'border-foreground bg-foreground text-background shadow-raised'
+                              : 'border-input bg-card hover:bg-accent',
+                            (!on || (freePan && off?.(n.id))) &&
+                              'border-dashed',
+                            // Selected keeps its light ink on the dark card.
+                            !on && !sel && 'text-muted-foreground',
+                          ),
                   )}
                 >
-                  <button
-                    type="button"
-                    className="enabled:hover:bg-accent enabled:hover:text-foreground disabled:[&>svg]:opacity-40"
-                    disabled={!actionsOf(n)!.toggle}
-                    aria-label={(off?.(n.id) ? 'Turn on ' : 'Bypass ') + n.name}
-                    title={off?.(n.id) ? 'Turn on' : 'Bypass'}
-                    onClick={() => onToggle!(n.id)}
-                  >
-                    <Power
-                      aria-hidden="true"
-                      weight="bold"
-                      className={cn('size-4', !off?.(n.id) && 'text-brand')}
-                    />
-                  </button>
-                  {gripInBar(n) && (
-                    // Alt and the arrow keys do the same from the block.
-                    <span
-                      aria-hidden="true"
-                      data-slot="drag-grip"
-                      data-reorder={!!onPosition || undefined}
-                      title={
-                        onPosition ? 'Drag to change the signal order' : 'Drag'
-                      }
-                      className="w-12! cursor-grab touch-none hover:bg-accent hover:text-foreground active:cursor-grabbing"
-                      onPointerDown={(e) => startMove(e, n)}
-                      onClick={() => choose(n)}
-                    >
-                      <DotsSix weight="bold" className="size-5" />
-                    </span>
+                  {canMove(n) && !gripInBar(n) && (
+                    <DragGrip selected={sel} reorder={!!onPosition} />
                   )}
-                  {!actionsOf(n)!.alone && (
+                  {custom ??
+                    (slot ? (
+                      <Plus aria-hidden="true" className="size-4" />
+                    ) : cap ? (
+                      n.name
+                    ) : (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'relative grid size-9 place-items-center rounded-lg border [&_img]:size-full [&_img]:rounded-md [&_img]:object-cover [&_svg]:size-5',
+                            sel
+                              ? 'border-background/40 bg-background/10'
+                              : 'border-border bg-background',
+                            !on && 'border-dashed [&_svg]:opacity-60',
+                          )}
+                        >
+                          {face?.(n.id) ?? (
+                            <BlockGlyph glyph={n.glyph!} className="size-5" />
+                          )}
+                          <Led
+                            kind={
+                              !info?.kind || info.kind === 'other'
+                                ? info
+                                  ? 'lv2'
+                                  : 'amp'
+                                : info.kind
+                            }
+                            on={on}
+                            className={cn(
+                              'absolute -top-1 -right-1 size-2.5',
+                              sel && 'border-background',
+                            )}
+                          />
+                        </span>
+                        <span className="grid min-w-0">
+                          <span className="truncate text-sm font-semibold">
+                            {n.name}
+                          </span>
+                          {/* Spaces between the lines (a grid draws none) keep the
+                          visible words matching the block's spoken name. */}
+                          {info?.caption && ' '}
+                          {info?.caption && !info.readings?.length && (
+                            <span
+                              className={cn(
+                                'truncate small-caps text-xs',
+                                sel
+                                  ? 'text-background/70'
+                                  : 'text-muted-foreground',
+                              )}
+                            >
+                              {info.caption}
+                            </span>
+                          )}
+                          {info?.preview && ' '}
+                          {info?.readings?.length ? (
+                            <BlockReadings readings={info.readings} compact />
+                          ) : (
+                            info?.preview && (
+                              <span
+                                className={cn(
+                                  'truncate font-mono text-xs tabular-nums',
+                                  sel
+                                    ? 'text-background/80'
+                                    : 'text-foreground/80',
+                                )}
+                              >
+                                {info.preview}
+                              </span>
+                            )
+                          )}
+                        </span>
+                        {(!on || info?.unsaved || info?.load) && ' '}
+                        {(!on || info?.unsaved || info?.load) && (
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'absolute -top-2 right-2 rounded-full border px-1.5 small-caps text-2xs leading-4 font-medium',
+                              info?.load === 'failed'
+                                ? 'border-destructive bg-background text-destructive'
+                                : sel
+                                  ? 'border-background/60 bg-foreground text-background'
+                                  : !on || info?.load
+                                    ? 'border-border bg-background text-muted-foreground'
+                                    : 'border-brand bg-background text-foreground',
+                              info?.load === 'loading' &&
+                                'motion-safe:animate-pulse',
+                            )}
+                          >
+                            {info?.load === 'failed'
+                              ? 'Failed'
+                              : info?.load === 'loading'
+                                ? 'Loading'
+                                : !on
+                                  ? 'Off'
+                                  : 'Unsaved'}
+                          </span>
+                        )}
+                        {info?.sceneMark && (
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'absolute bottom-1 left-1 size-1.5 rotate-45',
+                              sel ? 'bg-background' : 'bg-foreground',
+                            )}
+                          />
+                        )}
+                      </>
+                    ))}
+                </button>
+                {actionsOf(n) && (
+                  <span
+                    data-slot="block-bar"
+                    // One pill across the block's top edge, whatever border the
+                    // block has.
+                    style={{ scale: actionScale }}
+                    className={cn(
+                      'pointer-events-none absolute top-0 left-1/2 z-10 flex h-8 -translate-x-1/2 -translate-y-1/2 divide-x divide-border overflow-hidden rounded-full border border-input bg-card text-muted-foreground opacity-0 shadow-raised transition-opacity duration-[var(--duration-fast)] group-focus-within/node:pointer-events-auto group-focus-within/node:opacity-100 group-hover/node:pointer-events-auto group-hover/node:opacity-100 group-data-[dragging=order]/node:opacity-100 group-data-[dragging=position]/node:opacity-0! motion-reduce:transition-none [&>*]:grid [&>*]:w-9 [&>*]:place-items-center [&>*]:outline-none [&>*]:focus-visible:ring-2 [&>*]:focus-visible:ring-ring [&>*]:focus-visible:ring-inset',
+                      // Too small for a finger; the open panel has both actions.
+                      '[@media(hover:none)]:hidden',
+                    )}
+                  >
                     <button
                       type="button"
-                      className="enabled:hover:bg-accent enabled:hover:text-destructive disabled:[&>svg]:opacity-40"
-                      disabled={!actionsOf(n)!.remove}
-                      aria-label={'Delete ' + n.name}
-                      title="Delete"
-                      onClick={() => onRemoveBlock!(n.id)}
+                      className="enabled:hover:bg-accent enabled:hover:text-foreground disabled:[&>svg]:opacity-40"
+                      disabled={!actionsOf(n)!.toggle}
+                      aria-label={
+                        (off?.(n.id) ? 'Turn on ' : 'Bypass ') + n.name
+                      }
+                      title={off?.(n.id) ? 'Turn on' : 'Bypass'}
+                      onClick={() => onToggle!(n.id)}
                     >
-                      <Trash aria-hidden="true" className="size-4" />
+                      <Power
+                        aria-hidden="true"
+                        weight="bold"
+                        className={cn('size-4', !off?.(n.id) && 'text-brand')}
+                      />
                     </button>
-                  )}
-                </span>
-              )}
-            </div>
-          );
-        })}
+                    {gripInBar(n) && (
+                      // Alt and the arrow keys do the same from the block.
+                      <span
+                        aria-hidden="true"
+                        data-slot="drag-grip"
+                        data-reorder={!!onPosition || undefined}
+                        title={
+                          onPosition
+                            ? 'Drag to change the signal order'
+                            : 'Drag'
+                        }
+                        className="w-12! cursor-grab touch-none hover:bg-accent hover:text-foreground active:cursor-grabbing"
+                        onPointerDown={(e) => startMove(e, n)}
+                        onClick={() => choose(n)}
+                      >
+                        <DotsSix weight="bold" className="size-5" />
+                      </span>
+                    )}
+                    {!actionsOf(n)!.alone && (
+                      <button
+                        type="button"
+                        className="enabled:hover:bg-accent enabled:hover:text-destructive disabled:[&>svg]:opacity-40"
+                        disabled={!actionsOf(n)!.remove}
+                        aria-label={'Delete ' + n.name}
+                        title="Delete"
+                        onClick={() => onRemoveBlock!(n.id)}
+                      >
+                        <Trash aria-hidden="true" className="size-4" />
+                      </button>
+                    )}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {moving?.reorder && onPosition && (

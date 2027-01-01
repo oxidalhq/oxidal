@@ -544,6 +544,67 @@
   background-image: repeating-linear-gradient(180deg, var(--link-dashes));
 }
 
+/* E-paper has no greys: a line thinner than a pixel, or half see-through,
+   breaks up into faint dots. On a zoomed map every line keeps its thickness on
+   the screen, in full black. A faded line is a dotted one instead. */
+[data-display='epaper'] [data-slot='canvas-drawing'] > * {
+  --ink-line: clamp(1.5px, calc(1.5px / var(--canvas-scale, 1)), 4px);
+}
+[data-display='epaper'] [data-slot='chain-canvas'] {
+  & path[data-edge-from] {
+    opacity: 1 !important;
+  }
+  & path[data-edge-from]:not([data-drop-preview]) {
+    stroke-width: var(--ink-line);
+    stroke-dasharray: calc(3 * var(--ink-line)) calc(2.5 * var(--ink-line));
+  }
+  & path[data-faded]:not([data-drop-preview]) {
+    stroke-dasharray: var(--ink-line) calc(4 * var(--ink-line));
+  }
+}
+[data-display='epaper'] .route-canvas,
+[data-display='epaper']
+  .route-canvas
+  :is(.route-link, .route-wire, .route-arrow) {
+  --link-ink: var(--foreground);
+  --link-dashes: var(--link-ink) 0 6px, var(--background) 6px 10px;
+}
+[data-display='epaper'] .route-link::before,
+[data-display='epaper'] .route-wire:not([data-down]) {
+  height: var(--ink-line, 1.5px);
+}
+[data-display='epaper'] :is(.route-wire[data-down], .route-bar),
+[data-display='epaper']
+  .route-canvas[data-orientation='vertical']
+  .route-link::before {
+  width: var(--ink-line, 1.5px);
+}
+[data-display='epaper']
+  .route-canvas[data-orientation='vertical']
+  .route-link::before {
+  height: auto;
+}
+[data-display='epaper']
+  :is([data-slot='chain-canvas'], [data-slot='pan-zoom'])
+  :is(
+    [data-block] > button,
+    [data-slot='chain-block'],
+    [data-slot='chain-plus'] button,
+    .route-link button
+  ) {
+  border: var(--ink-line, 1.5px) solid var(--border);
+  opacity: 1;
+}
+/* The dotted ground is a faint grey, which e-paper can only speckle. */
+:root[data-display='epaper'] :is(.rf, .focus-stage, [data-focus-startup]) {
+  background-image: none;
+}
+/* The same for the outlines of panels, bars and buttons. */
+:root[data-display='epaper']
+  :is(.border, .focus-strip, .focus-inspector, .rf-paper) {
+  border-width: 1.5px;
+}
+
 /* The tree's lines between blocks: the same flow, as a moving dash pattern.
    Across only; a phone's upright tree stays still. */
 @keyframes route-flow {
