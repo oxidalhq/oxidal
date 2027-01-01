@@ -56,7 +56,7 @@
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "recharts": "3.10.1",
-    "tailwind-merge": "3.7.0"
+    "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
     "@base-ui/react": "1.10.0",
