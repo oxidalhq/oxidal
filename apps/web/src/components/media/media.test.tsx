@@ -33,7 +33,11 @@ import { useMonitorFeed } from '../../monitorFeed';
 import { BackingTracks } from './BackingTracks';
 import { PerformPlayerRow } from './PerformPlayerRow';
 import { BackingPanelBody, MediaSheets } from './PlayerSheet';
-import { type SessionMedia, SessionMediaContext } from './sessionMedia';
+import {
+  type SessionMedia,
+  SessionMediaContext,
+  useSessionMedia,
+} from './sessionMedia';
 import { SessionMediaProvider } from './SessionMediaProvider';
 import { TimelineDraftContext, TimelineDrafts } from './timelineDrafts';
 
@@ -616,6 +620,49 @@ it('provider: draws from the stream and sends one command path with IDs and the 
   expect(vi.mocked(playerCommand).mock.calls[1]![0].expectedCue).toBeNull();
   expect(row).toHaveTextContent('Paused');
   await waitFor(() => expect(mediaLibrary).toHaveBeenCalled());
+});
+
+it('provider: a Stop pressed while another press is being sent still stops', async () => {
+  vi.mocked(mediaLibrary).mockResolvedValue({
+    assets: tracks,
+    quarantined: [],
+    usedBytes: 0,
+  });
+  vi.mocked(monitoring).mockResolvedValue({
+    audio: { monitoring: { output_muted: false } },
+  } as unknown as Monitoring);
+  let answer!: (state: PlayerSnapshot) => void;
+  vi.mocked(playerCommand)
+    .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    .mockResolvedValueOnce(snapshot('ready', 0, { revision: 7 }));
+  function Presses() {
+    const { send } = useSessionMedia();
+    return (
+      <>
+        <button onClick={() => void send({ kind: 'skip_by', seconds: 10 })}>
+          Skip
+        </button>
+        <button onClick={() => void send({ kind: 'next' })}>Next</button>
+        <button onClick={() => void send({ kind: 'stop' })}>Stop</button>
+      </>
+    );
+  }
+  render(
+    <SessionMediaProvider>
+      <Presses />
+    </SessionMediaProvider>,
+  );
+  act(() => publishPlayer(snapshot('playing', 30, { revision: 5 })));
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  // It follows the press being sent, so the device cannot act on them in reverse.
+  expect(playerCommand).toHaveBeenCalledTimes(1);
+  await act(async () => answer(snapshot('playing', 40, { revision: 6 })));
+  await waitFor(() => expect(playerCommand).toHaveBeenCalledTimes(2));
+  expect(
+    vi.mocked(playerCommand).mock.calls.map(([call]) => call.command.kind),
+  ).toEqual(['skip_by', 'stop']);
 });
 
 it('provider: shares the monitor reader with other views and never writes while reading mute', async () => {

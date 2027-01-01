@@ -67,6 +67,8 @@ const levelKinds = new Set<PlayerCommand['kind']>([
   'edit_stem',
   'set_muted_part',
 ]);
+/** Presses that end the sound wait their turn; they are never dropped. */
+const silencing = new Set<PlayerCommand['kind']>(['stop', 'pause', 'clear']);
 const empty: never[] = [];
 
 /** E-paper is the app's display mode, kept on the root element. */
@@ -106,6 +108,7 @@ export function SessionMediaProvider({ children }: { children: ReactNode }) {
   const [announcement, setAnnouncement] = useState('');
   const current = useRef<PlayerSnapshot | null>(null);
   const busy = useRef(false);
+  const sending = useRef<Promise<void>>(Promise.resolve());
   const libraryRun = useRef(0);
 
   const refreshLibrary = useCallback(() => {
@@ -188,15 +191,23 @@ export function SessionMediaProvider({ children }: { children: ReactNode }) {
     async (command: PlayerCommand, cue: string | null) => {
       // Level moves are coalesced by their control and never wait on transport.
       const transport = !levelKinds.has(command.kind);
-      if (transport && busy.current) return false;
+      if (transport && busy.current) {
+        if (!silencing.has(command.kind)) return false;
+        while (busy.current) await sending.current;
+      }
+      let sent = () => {};
       if (transport) {
         busy.current = true;
+        sending.current = new Promise((resolve) => {
+          sent = resolve;
+        });
         setPending(true);
       }
       setRefusal('');
       const release = transport
         ? window.setTimeout(() => {
             busy.current = false;
+            sent();
             setPending(false);
           }, PENDING_MS)
         : undefined;
@@ -227,6 +238,7 @@ export function SessionMediaProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(release);
         if (transport) {
           busy.current = false;
+          sent();
           setPending(false);
         }
       }
