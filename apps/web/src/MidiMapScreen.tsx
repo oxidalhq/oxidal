@@ -226,6 +226,7 @@ export function MidiMapScreen({
   const [showAll, setShowAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [learning, setLearning] = useState<Learning | null>(null);
   const [navLearning, setNavLearning] = useState<{
     key: NavigationKey;
@@ -282,7 +283,7 @@ export function MidiMapScreen({
     return () => {
       active = false;
     };
-  }, [recoverFail]);
+  }, [recoverFail, attempt]);
 
   async function replaceMap(content: MapContent, remember = true) {
     if (!map || busy) return;
@@ -825,7 +826,24 @@ export function MidiMapScreen({
   }
 
   if (!map || !catalog) {
-    return <Caption>{error || 'Reading controller map…'}</Caption>;
+    return error ? (
+      <div className="grid justify-items-start gap-3">
+        <p role="alert" className="m-0">
+          {error}
+        </p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            setError('');
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Try again
+        </Button>
+      </div>
+    ) : (
+      <Caption>Reading controller map…</Caption>
+    );
   }
   const sourceReady = Boolean(
     connected &&

@@ -128,6 +128,23 @@ function arrange() {
   vi.mocked(midiAction).mockResolvedValue({ seq: 0, ok: true, message: '' });
 }
 
+it('tries again after the device was too busy to answer', async () => {
+  arrange();
+  vi.mocked(midiMap).mockRejectedValueOnce(new Error('Device busy'));
+  render(
+    <MidiMapScreen
+      connected
+      native={{ phase: 'stopped' } as AudioState}
+      mixed={null}
+      onMapApplied={vi.fn()}
+    />,
+  );
+  expect(await screen.findByRole('alert')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText('MIDI input')).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('shows the whole hierarchy, live message, number search and precedence conflict', async () => {
   arrange();
   render(
