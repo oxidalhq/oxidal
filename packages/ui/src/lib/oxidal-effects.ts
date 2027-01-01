@@ -120,6 +120,13 @@ export const OXIDAL_EFFECTS: readonly OxidalEffect[] = [
     glyph: 'peq',
   },
   {
+    id: 'overdrive',
+    name: 'Overdrive',
+    kind: 'Overdrive',
+    summary: 'Soft clipping added to the clean sound. Play softer for cleaner.',
+    glyph: 'od',
+  },
+  {
     id: 'pitch',
     name: 'Pitch',
     kind: 'Pitch shift',

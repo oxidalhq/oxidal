@@ -65,7 +65,7 @@ So Classic is much louder than the clean signal, and Full is about 11 to 14 dB q
 ## When to choose it
 
 - **Choose it** for hard, compressed clipping, or to blend dirt under a clean bass or guitar with Mix.
-- **Choose an amp or pedal capture instead** for light breakup that follows your touch, or when you want one particular amp or pedal.
+- **Choose [Oxidal Overdrive](native-overdrive.md) instead** for light breakup that follows your touch, or an amp or pedal capture when you want one particular amp or pedal.
 - **Choose [Oxidal Sustain](native-sustain.md) instead** when notes should last longer without more dirt.
 
 ## Checking a rig

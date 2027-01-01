@@ -2023,5 +2023,61 @@
         "input": true
       }
     ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:overdrive#mono",
+    "name": "Oxidal Overdrive (Mono)",
+    "category": "Distortion",
+    "comment": "Soft overdrive that adds a clipped copy to the clean guitar, so picking and low notes stay clear. Drive sets the dirt and keeps normal playing at about the same loudness. Tone goes from dark to bright. Body sets how much of the low end is driven: low values keep bass notes tight and clean. Level sets the output. Play softer or turn the guitar down for a cleaner sound. Put it before an amp or capture; for a boost, keep Drive low and raise Level. No latency is reported.",
+    "ports": [
+      {
+        "symbol": "drive",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "tone",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "body",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "level",
+        "control": true,
+        "input": true
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:overdrive#stereo",
+    "name": "Oxidal Overdrive (Stereo)",
+    "category": "Distortion",
+    "comment": "Soft overdrive that adds a clipped copy to the clean guitar, so picking and low notes stay clear. Drive sets the dirt and keeps normal playing at about the same loudness. Tone goes from dark to bright. Body sets how much of the low end is driven: low values keep bass notes tight and clean. Level sets the output. Play softer or turn the guitar down for a cleaner sound. Put it before an amp or capture; for a boost, keep Drive low and raise Level. Each side is clipped on its own. No latency is reported.",
+    "ports": [
+      {
+        "symbol": "drive",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "tone",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "body",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "level",
+        "control": true,
+        "input": true
+      }
+    ]
   }
 ]

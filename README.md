@@ -268,7 +268,7 @@ Blues. In **Manual** mode, rig and scene switches keep their own assignments.
 
 ### Effects
 
-Fourteen effects are built in. Each works in mono or stereo.
+Fifteen effects are built in. Each works in mono or stereo.
 
 | Effect                                  | What it does                                                                               |
 | --------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -283,6 +283,7 @@ Fourteen effects are built in. Each works in mono or stereo.
 | [Gate](docs/native-gate.md)             | Quiets hiss and hum when you stop playing, by as much as you set.                          |
 | [Compressor](docs/native-compressor.md) | Evens out loud and quiet playing, with one main Amount control.                            |
 | [EQ](docs/native-eq.md)                 | Raises or lowers the bass, two places in the middle and the treble.                        |
+| [Overdrive](docs/native-overdrive.md)   | Soft clipping added to the clean sound, so softer playing stays cleaner.                   |
 | [Hold](docs/native-hold.md)             | Freezes a ringing note or chord as a drone to play over.                                   |
 | [Swell](docs/native-swell.md)           | Fades in each new note, like a volume-pedal swell without the pick attack.                 |
 | [Pitch](docs/native-pitch.md)           | Shifts up or down by as much as two octaves, blended with the dry note or on its own path. |

@@ -126,7 +126,7 @@ impl Review<'_> {
                     );
                 }
             }
-            "fuzz" | "wah" if path.amp => self.say(
+            "fuzz" | "wah" | "overdrive" if path.amp => self.say(
                 &[label],
                 "It is after the amp. It usually goes before it.",
                 format!("Move {label} before the amp, unless this is the sound you want."),
@@ -323,6 +323,7 @@ mod tests {
             "filter",
             "hold",
             "compressor",
+            "overdrive",
         ]
         .map(|n| json!({"uri": format!("urn:oxidal:plugin:{n}#stereo"), "name": n, "ports": []}))
         .into();

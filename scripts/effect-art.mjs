@@ -77,6 +77,11 @@ const RUST = {
     '<path d="M30 52H132V60H30zM50 66H62V96H50zM72 66H84V96H72zM94 66H106V96H94zM116 66H128V96H116z"/>',
   // A curve with one dip and one rise.
   eq: line('M30 72H52C66 72 64 92 78 92S94 52 108 52 122 72 136 72H196', 10),
+  // A wave with its tops rounded off.
+  overdrive: line(
+    'M34 72C38 52 42 50 52 50S66 52 70 72 76 94 86 94 100 92 104 72 110 50 120 50 132 52 136 72',
+    10,
+  ),
 };
 
 const pedalKnob = (x, y, r) =>

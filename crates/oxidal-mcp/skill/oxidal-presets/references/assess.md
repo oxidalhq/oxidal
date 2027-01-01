@@ -36,7 +36,7 @@ Change one thing, then compare. The topic `listening` explains the numbers.
 ## Level between blocks
 
 - A block before an amp, drive, fuzz or compressor changes the sound, not only the loudness. The same change after the cabinet changes loudness only, unless a later block reacts to level.
-- These Oxidal effects react to the level at their own place: Fuzz, Compressor, Sustain, Gate, Swell, Moment in Touch, and Echo in Tape, Heads, Bucket and Duck. Set them again after changing the gain before them.
+- These Oxidal effects react to the level at their own place: Fuzz, Overdrive, Compressor, Sustain, Gate, Swell, Moment in Touch, and Echo in Tape, Heads, Bucket and Duck. Set them again after changing the gain before them.
 - Use `level_db` for a louder scene. Do not use drive for it.
 - Parallel paths are added as they are. Two equal paths at level 1 are 6 dB louder than one. Paths that differ add up to less.
 - `lufs` in `check_preset` is before the correction. A scene far above the others drives its amp harder or has more paths.

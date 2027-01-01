@@ -192,6 +192,7 @@ pub fn required() -> Vec<String> {
         "gate",
         "compressor",
         "eq",
+        "overdrive",
         "hold",
         "swell",
     ] {

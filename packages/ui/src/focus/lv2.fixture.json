@@ -4300,6 +4300,49 @@
     ]
   },
   {
+    "uri": "urn:oxidal:plugin:overdrive#stereo",
+    "name": "Oxidal Overdrive (Stereo)",
+    "category": "Distortion",
+    "ports": [
+      {
+        "symbol": "drive",
+        "name": "Drive",
+        "min": 0,
+        "max": 100,
+        "default": 35,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "tone",
+        "name": "Tone",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "body",
+        "name": "Body",
+        "min": 0,
+        "max": 100,
+        "default": 30,
+        "unit": "%",
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "name": "Level",
+        "min": -24,
+        "max": 12,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      }
+    ]
+  },
+  {
     "uri": "urn:oxidal:plugin:wah#stereo",
     "name": "Oxidal Wah (Stereo)",
     "category": "Filter",

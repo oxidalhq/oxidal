@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix doap: <http://usefulinc.com/ns/doap#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix units: <http://lv2plug.in/ns/extensions/units#> .
+
+# @see docs/native-overdrive.md
+<urn:oxidal:plugin:overdrive#mono> a lv2:Plugin, lv2:DistortionPlugin ;
+    doap:name "Oxidal Overdrive (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
+    rdfs:comment "Soft overdrive that adds a clipped copy to the clean guitar, so picking and low notes stay clear. Drive sets the dirt and keeps normal playing at about the same loudness. Tone goes from dark to bright. Body sets how much of the low end is driven: low values keep bass notes tight and clean. Level sets the output. Play softer or turn the guitar down for a cleaner sound. Put it before an amp or capture; for a boost, keep Drive low and raise Level. No latency is reported." ;
+    lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
+    lv2:port
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 35 ; units:unit units:pc ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 50 ; units:unit units:pc ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "body" ; lv2:name "Body" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 30 ; units:unit units:pc ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "level" ; lv2:name "Level" ; lv2:minimum -24 ; lv2:maximum 12 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_l" ; lv2:name "Input" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
+
+<urn:oxidal:plugin:overdrive#stereo> a lv2:Plugin, lv2:DistortionPlugin ;
+    doap:name "Oxidal Overdrive (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
+    rdfs:comment "Soft overdrive that adds a clipped copy to the clean guitar, so picking and low notes stay clear. Drive sets the dirt and keeps normal playing at about the same loudness. Tone goes from dark to bright. Body sets how much of the low end is driven: low values keep bass notes tight and clean. Level sets the output. Play softer or turn the guitar down for a cleaner sound. Put it before an amp or capture; for a boost, keep Drive low and raise Level. Each side is clipped on its own. No latency is reported." ;
+    lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
+    lv2:port
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "drive" ; lv2:name "Drive" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 35 ; units:unit units:pc ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "tone" ; lv2:name "Tone" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 50 ; units:unit units:pc ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "body" ; lv2:name "Body" ; lv2:minimum 0 ; lv2:maximum 100 ; lv2:default 30 ; units:unit units:pc ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "level" ; lv2:name "Level" ; lv2:minimum -24 ; lv2:maximum 12 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 4 ; lv2:symbol "in_l" ; lv2:name "Input left" ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 5 ; lv2:symbol "in_r" ; lv2:name "Input right" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 6 ; lv2:symbol "out_l" ; lv2:name "Output left" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 7 ; lv2:symbol "out_r" ; lv2:name "Output right" ] .

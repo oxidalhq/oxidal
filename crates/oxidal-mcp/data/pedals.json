@@ -134,5 +134,15 @@
     "stereo": "Both sides get the same curve and stay separate.",
     "watch": "Overlapping boosts add up and there is no limiter. Lower level after a boost. It lowers rumble and fizz but does not remove them; use filter for that.",
     "first_controls": ["low_mid", "high_mid", "level"]
+  },
+  "overdrive": {
+    "kind": "gain",
+    "place": "before the amp, after wah, sustain and swell",
+    "latency": "none",
+    "tail": "none",
+    "input_level": "It clips, so a hotter guitar gives more dirt. Loudness over drive is even for picks near -18 dBFS; quieter playing gets louder with drive.",
+    "stereo": "Each side is clipped on its own.",
+    "watch": "It is not neutral at drive 0, so switch it off for the clean sound. As a boost, keep drive low and raise level.",
+    "first_controls": ["drive", "body", "level"]
   }
 }

@@ -44,6 +44,7 @@ const docs = {
   hold: 'native-hold',
   moment: 'native-moment',
   motion: 'native-motion',
+  overdrive: 'native-overdrive',
   pitch: 'native-pitch',
   sustain: 'native-sustain',
   swell: 'native-swell',

@@ -22,6 +22,7 @@ Each effect provides mono and stereo LV2 plugins.
 | Gate       | AGPL-3.0-only                          | [`crates/oxidal-gate`](../crates/oxidal-gate), [references](../crates/oxidal-gate/REFERENCES.md)                   |
 | Compressor | AGPL-3.0-only                          | [`crates/oxidal-compressor`](../crates/oxidal-compressor), [references](../crates/oxidal-compressor/REFERENCES.md) |
 | EQ         | AGPL-3.0-only                          | [`crates/oxidal-eq`](../crates/oxidal-eq), [references](../crates/oxidal-eq/REFERENCES.md)                         |
+| Overdrive  | AGPL-3.0-only                          | [`crates/oxidal-overdrive`](../crates/oxidal-overdrive), [references](../crates/oxidal-overdrive/REFERENCES.md)    |
 | Hold       | AGPL-3.0-only                          | [`native/hold`](../native/hold), [references](../native/hold/REFERENCES.md)                                        |
 | Swell      | AGPL-3.0-only                          | [`native/swell`](../native/swell), [references](../native/swell/REFERENCES.md)                                     |
 | Pitch      | Rust, with MIT terms for upstream work | [`crates/oxidal-pitch`](../crates/oxidal-pitch), [notice](../crates/oxidal-pitch/NOTICE)                           |

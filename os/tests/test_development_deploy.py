@@ -84,7 +84,7 @@ class DevelopmentDeployTests(unittest.TestCase):
     def test_lv2_archive_takes_only_whole_listed_bundles(self):
         path, digest = self.archive(self.lv2_entries())
         self.assertEqual(len(deploy.read_archive(path, digest, 'lv2')), 4)
-        for name in ['gate', 'compressor', 'eq']:
+        for name in ['gate', 'compressor', 'eq', 'overdrive']:
             path, digest = self.archive(self.lv2_entries(name))
             self.assertIn(f'oxidal-{name}.lv2/oxidal_{name}.so', deploy.read_archive(path, digest, 'lv2'))
         for name in [

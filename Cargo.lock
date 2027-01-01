@@ -1116,6 +1116,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxidal-overdrive"
+version = "1.0.0"
+dependencies = [
+ "oxidal-dsp",
+ "oxidal-lv2-plugin",
+]
+
+[[package]]
 name = "oxidal-pitch"
 version = "1.0.0"
 dependencies = [

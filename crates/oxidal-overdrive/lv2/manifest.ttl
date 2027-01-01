@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+<urn:oxidal:plugin:overdrive#mono> a lv2:Plugin ; lv2:binary <oxidal_overdrive.so> ; rdfs:seeAlso <overdrive.ttl> .
+<urn:oxidal:plugin:overdrive#stereo> a lv2:Plugin ; lv2:binary <oxidal_overdrive.so> ; rdfs:seeAlso <overdrive.ttl> .

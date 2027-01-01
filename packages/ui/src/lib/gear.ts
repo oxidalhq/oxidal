@@ -83,6 +83,7 @@ const EFFECT_METAL: Record<OxidalEffectId, Metal> = {
   pitch: 'aluminium',
   sustain: 'iron',
   fuzz: 'iron',
+  overdrive: 'iron',
   compressor: 'iron',
 };
 

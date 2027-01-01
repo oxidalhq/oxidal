@@ -44,6 +44,7 @@ const RUST_EFFECTS: &[&str] = &[
     "gate",
     "compressor",
     "eq",
+    "overdrive",
 ];
 const FILES: &[(&str, &str)] = &[
     ("LICENSE", "LICENSE"),

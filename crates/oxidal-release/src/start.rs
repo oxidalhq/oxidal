@@ -23,6 +23,7 @@ const EFFECTS: &[&str] = &[
     "hold",
     "moment",
     "motion",
+    "overdrive",
     "pitch",
     "sustain",
     "swell",
