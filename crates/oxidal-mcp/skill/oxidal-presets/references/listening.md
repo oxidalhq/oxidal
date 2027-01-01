@@ -20,6 +20,7 @@
 | `mono_loss_db`     | What is lost on a mono speaker. Above 4 is a risk on stage                                                 |
 | `pause_noise_db`   | Noise in the pauses against the playing. Closer to 0 is noisier. Only there when the recording has a pause |
 | `ring_out_seconds` | How long delay and reverb stay after the last note, up to 3 seconds. `still_ringing` means longer          |
+| `input_peak_dbfs`  | The hardest peak that went into the preset, before its first block. See How hard it is played              |
 | `lufs`             | Loudness before Even out. Do not balance presets with it                                                   |
 
 Regions: rumble below 80 Hz, lows to 200, low_mids to 500, mids to 1200, high_mids to 2500, presence to 5000, fizz to 10000, air above.
@@ -30,6 +31,14 @@ Gates, compressors and amp gain depend on the level that reaches them. Oxidal th
 
 - **Recorded on Oxidal:** it gets the trim of its guitar, so soft playing stays soft.
 - **Sent or imported:** nobody knows its guitar, so its hardest peak is set to -18 dBFS. This is where Measure strum puts a hard strum. A very quiet file is raised by 24 dB at most.
+
+`playing_db` plays everything softer or harder than that, from -24 to 6. `input_peak_dbfs` in the answer is the peak of the passage that was played. Only compare presets at the same level.
+
+Before you trust a gate or a compressor, listen twice: once as usual and once with `playing_db: -10`.
+
+- **Gate:** at -10 the notes must still start cleanly and ring out. If Oxidal says that the preset made no sound, the gate swallowed the playing. Lower its threshold.
+- **Compressor:** compare with the same preset without it. If `squash_db` and `punch_db` hardly change at the usual level, only the volume changed. Raise its amount, or leave it out. At -10 it may do little, which is normal, but the soft notes must not become much louder.
+- **Edge of breakup:** at -10 the sound should clean up. Look for a higher `punch_db`.
 
 ## What is usual
 

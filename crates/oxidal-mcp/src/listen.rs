@@ -81,6 +81,7 @@ fn request(
     sound: &Value,
     recording: Option<&str>,
     seconds: f64,
+    playing_db: f64,
     include: &[&str],
 ) -> Result<(String, Value), String> {
     let picture = include.contains(&"picture");
@@ -128,6 +129,10 @@ fn request(
     }
     let mut ask = json!({"kind": "rig", "revision": revision, "scene": scene, "recording": recording, "seconds": seconds,
         "send": {"audio": include.contains(&"audio"), "picture": picture}});
+    // Left out at the usual level, so that an older device still understands it.
+    if playing_db != 0.0 {
+        ask["playing_db"] = json!(playing_db);
+    }
     if sound["keep"] == true {
         ask["keep"] = json!(name);
     }
@@ -190,6 +195,13 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
     if !(2.0..=20.0).contains(&seconds) {
         return Err("seconds is 2 to 20.".into());
     }
+    let playing_db = match &args["playing_db"] {
+        Value::Null => 0.0,
+        given => given
+            .as_f64()
+            .filter(|db| (-24.0..=6.0).contains(db))
+            .ok_or("playing_db is -24 to 6. 0 is a hard strum, and -10 is soft playing.")?,
+    };
     let include: Vec<&str> = match args["include"].as_array() {
         None => vec!["audio"],
         Some(given) => given.iter().filter_map(Value::as_str).collect(),
@@ -214,7 +226,7 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
                 id => Some(one(id)?),
             };
             let id = own.map(|r| text(r, "recording"));
-            request(device, sound, id, seconds, &include)
+            request(device, sound, id, seconds, playing_db, &include)
         })
         .collect::<Result<Vec<_>, String>>()?;
     let start = Instant::now();
@@ -321,6 +333,8 @@ pub fn listen(device: &Device, heard: &mut Heard, args: &Value) -> Result<Value,
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::device::Setup;
+    use std::sync::{Arc, Mutex};
 
     #[test]
     fn keeps_only_the_newest_clips() {
@@ -353,5 +367,62 @@ mod tests {
         assert_eq!(bright["regions_db"]["fizz"], 12.0);
         assert_eq!(bright["tone_distance_db"], 4.9);
         assert!(bright["ring_out_seconds"].is_null());
+    }
+    #[test]
+    fn plays_softer_on_request_and_passes_the_level_back() {
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let seen = asked.clone();
+        let device = Device::connect(&Setup {
+            direct: Some(Arc::new(move |_, path, body| {
+                let reply = match path {
+                    "/api/v1/media" => {
+                        json!({"assets": [{"id": "riff", "kind": "di", "title": "Riff"}]})
+                    }
+                    "/api/v1/listen" => {
+                        let ask: Value = serde_json::from_str(&body.unwrap()).unwrap();
+                        let peak = -18.0 + ask["playing_db"].as_f64().unwrap_or(0.0);
+                        seen.lock().unwrap().push(ask);
+                        json!({"regions_db": {}, "input_peak_dbfs": peak})
+                    }
+                    _ => json!({"manifest": {"name": "Verse"}}),
+                };
+                Ok((200, reply.to_string()))
+            })),
+            ..Setup::default()
+        })
+        .unwrap();
+        let mut heard = Heard::default();
+        let revision = "a".repeat(64);
+        let mut play = |playing: Value| {
+            let mut args = json!({"sounds": [{"revision": revision}, {"song": "track"}]});
+            if !playing.is_null() {
+                args["playing_db"] = playing;
+            }
+            listen(&device, &mut heard, &args)
+        };
+        for (playing, peak) in [
+            (Value::Null, -18.0),
+            (json!(-10), -28.0),
+            (json!(-24), -42.0),
+            (json!(6), -12.0),
+        ] {
+            let answer = play(playing).unwrap();
+            assert_eq!(answer["sounds"][0]["input_peak_dbfs"], peak);
+        }
+        for wrong in [json!(-24.5), json!(6.5), json!("soft")] {
+            assert!(play(wrong).unwrap_err().contains("-24 to 6"));
+        }
+        // Each level is played once. The song has no level and is remembered.
+        let asked = asked.lock().unwrap();
+        let sent = |kind: &str| -> Vec<Value> {
+            let of = |a: &&Value| a["kind"] == kind;
+            let level = |a: &Value| a["playing_db"].clone();
+            asked.iter().filter(of).map(level).collect()
+        };
+        assert_eq!(
+            sent("rig"),
+            [Value::Null, json!(-10.0), json!(-24.0), json!(6.0)]
+        );
+        assert_eq!(sent("song"), [Value::Null]);
     }
 }
