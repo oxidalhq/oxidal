@@ -13,6 +13,7 @@ import {
   FormGrid,
 } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
+import { cn } from '@oxidal/design-system/lib/cn';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import { FocusAudioRecovery } from '@oxidal/design-system/patterns/focus-audio-recovery';
 
@@ -411,7 +412,12 @@ export function MixedRig(props: {
         className={`flex h-[calc(100dvh-4rem-var(--safe-top)-var(--app-bottom-height,0px)-var(--spacing-page))] ${focusStage ? 'min-h-0' : 'min-h-[30rem]'}`}
       >
         <Card
-          className="rig-editor flex min-h-0 min-w-0 flex-1 flex-col gap-3 border-0 bg-transparent p-0 shadow-none data-loading:[&>:not([data-slot=rig-heading]):not([data-rig-switching])]:hidden"
+          className={cn(
+            'rig-editor flex min-h-0 min-w-0 flex-1 flex-col gap-3 border-0 bg-transparent p-0 shadow-none',
+            // Focus keeps the map and its panels in place while a preset loads.
+            !focusStage &&
+              'data-loading:[&>:not([data-slot=rig-heading]):not([data-rig-switching])]:hidden',
+          )}
           aria-label="Sounding mixed rig"
           data-loading={performSwitching || undefined}
           data-busy={busyPointer || undefined}

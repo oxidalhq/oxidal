@@ -650,3 +650,44 @@ body:has([data-slot='focus-navigation'] .focus-nav-group):has(
     }
   }
 }
+/* A preset change: the map before it fades while the next one loads, and the
+   next one fades in. Panels rise into place as they open. The display rules in
+   theme.css turn all of it off on e-paper. */
+[data-leaving] {
+  opacity: 0.35;
+}
+.focus-content[data-loading] {
+  position: relative;
+  overflow: hidden;
+}
+.focus-content[data-loading] > .focus-held {
+  opacity: 0;
+}
+.focus-skeleton {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .focus-held {
+    transition: opacity 180ms ease-out;
+  }
+  [data-leaving] {
+    transition: opacity 200ms ease-out 80ms;
+  }
+  .focus-stage :is([data-slot='chain-canvas'], [data-slot='pan-zoom']) {
+    animation: focus-appear 220ms ease-out;
+  }
+  .focus-inspector {
+    animation: focus-appear 180ms ease-out;
+  }
+}
+@keyframes focus-appear {
+  from {
+    opacity: 0;
+  }
+}

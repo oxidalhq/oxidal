@@ -648,6 +648,16 @@ async function exerciseParallelRig(
               path.getAttribute('d'),
             ]),
           );
+      // Fit rig glides the map into place. Wait until the junction rests.
+      let last = '';
+      await expect
+        .poll(async () => {
+          const now = JSON.stringify(await junction.boundingBox());
+          const rests = now === last;
+          last = now;
+          return rests;
+        })
+        .toBe(true);
       const before = await wires();
       const box = (await junction.boundingBox())!;
       const x = box.x + box.width / 2;

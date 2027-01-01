@@ -10,9 +10,15 @@ import {
   PushPin,
   X,
 } from '@phosphor-icons/react';
-import type { CSSProperties, ReactNode } from 'react';
+import {
+  type CSSProperties,
+  type ReactNode,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
+import { Skeleton } from '@oxidal/design-system/components/states';
 import { usePanelDrag } from '@oxidal/design-system/lib/use-panel-drag';
 
 import type { Placement } from './useFocusView';
@@ -29,6 +35,10 @@ type Props = {
   index: number;
   count: number;
   onPin?: () => void;
+  /** The next preset is on its way: hold the panel's place with a skeleton. */
+  loading?: boolean;
+  /** What pinning does here, when it is more than keeping the panel open. */
+  pinHint?: string;
   onClose: () => void;
   onFold: () => void;
   onLocate?: () => void;
@@ -49,6 +59,8 @@ export function FocusPanel({
   index,
   count,
   onPin,
+  loading = false,
+  pinHint,
   onClose,
   onFold,
   onLocate,
@@ -63,6 +75,20 @@ export function FocusPanel({
     60,
     64,
   );
+  // A loading preset has no controls to show yet: hold the height they had.
+  const content = useRef<HTMLDivElement>(null);
+  const height = useRef(0);
+  useLayoutEffect(() => {
+    const el = content.current;
+    if (!el) return;
+    el.style.minHeight = loading && height.current ? height.current + 'px' : '';
+    if (loading || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => {
+      height.current = el.offsetHeight;
+    });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [loading]);
   return (
     <div
       className="focus-inspector"
@@ -102,7 +128,7 @@ export function FocusPanel({
             variant="ghost"
             size="icon"
             aria-pressed={pinned}
-            title={(pinned ? 'Unpin ' : 'Pin ') + label}
+            title={(!pinned && pinHint) || (pinned ? 'Unpin ' : 'Pin ') + label}
             aria-label={(pinned ? 'Unpin ' : 'Pin ') + label}
             disabled={locked}
             onClick={onPin}
@@ -153,7 +179,34 @@ export function FocusPanel({
         </Button>
       </div>
       {tabs}
-      <div className="focus-content">{children}</div>
+      <div
+        ref={content}
+        className="focus-content"
+        data-loading={loading || undefined}
+      >
+        <div className="focus-held" inert={loading}>
+          {children}
+        </div>
+        {loading && <PanelSkeleton />}
+      </div>
+    </div>
+  );
+}
+
+/** Tiles over a row of cards: the shape Scenes and a block's controls share. */
+function PanelSkeleton() {
+  return (
+    <div
+      data-slot="panel-skeleton"
+      className="focus-skeleton"
+      aria-hidden="true"
+    >
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton key={i} className="h-11" />
+      ))}
+      {[0, 1].map((i) => (
+        <Skeleton key={i} className="col-span-2 h-16" />
+      ))}
     </div>
   );
 }

@@ -5,6 +5,7 @@
 import { useState } from 'react';
 
 import type { PanelPosition } from '@oxidal/design-system/lib/use-panel-drag';
+import { useRemembered } from '@oxidal/design-system/lib/use-remembered';
 
 import { layoutBlocks } from '../../layoutBlocks';
 import { laneBlockId } from './mixedRigViewModel';
@@ -31,7 +32,11 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
       name: string;
     }[]
   >([]);
-  const [scenesPinned, pinScenes] = useState(false);
+  // Scenes belong to every preset, so this pin outlives the one it was set on.
+  const [scenesPinned, pinScenes] = useRemembered(
+    'oxidal.rig.scenes-pinned',
+    false,
+  );
   const [placements, setPlacements] = useState<Record<string, Placement>>({});
   const [grouped, group] = useState(false);
   const [folded, fold] = useState<string[]>([]);
@@ -88,7 +93,9 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
   // Leave the map open until the player chooses a block in that host.
   const initialTab =
     target && (selected?.kind !== 'tone3000' || nativeTile) ? 'block' : null;
-  const [tab, show] = useState<FocusTab | null>(initialTab);
+  const [tab, show] = useState<FocusTab | null>(
+    scenesPinned ? 'scenes' : initialTab,
+  );
   const preset = rig.matching?.manifest.id;
   const [previous, remember] = useState({
     scope,
@@ -102,19 +109,27 @@ export function useFocusView({ rig, vm }: RigViewProps, phone: boolean) {
     if (previous.scope !== scope) {
       tidy();
       setSaved([]);
-      pinScenes(false);
-      fold([]);
-      setPlacements({});
+      // Only the Scenes pin stays, where it was and folded if it was.
+      const kept = (id: string) => scenesPinned && id === 'scenes';
+      fold((prev) => prev.filter(kept));
+      setPlacements((prev) =>
+        Object.fromEntries(Object.entries(prev).filter(([id]) => kept(id))),
+      );
     }
     if (target) fold((prev) => prev.filter((id) => id !== target));
-    const editingScenes =
-      tab === 'scenes' &&
-      previous.scope !== scope &&
-      ((preset && previous.preset === preset) ||
-        (!!previous.revision && rig.copyOnEdit?.source === previous.revision));
+    const samePreset =
+      (!!preset && previous.preset === preset) ||
+      (!!previous.revision && rig.copyOnEdit?.source === previous.revision);
+    const keepScenes =
+      previous.scope === scope
+        ? // The new preset's first block arrives after Scenes has opened.
+          tab === 'scenes' && scenesPinned && !previous.preset
+        : samePreset
+          ? tab === 'scenes'
+          : scenesPinned && !folded.includes('scenes');
     remember({ scope, target, preset, revision: rig.revision });
-    show(editingScenes ? 'scenes' : initialTab);
-  }
+    show(keepScenes ? 'scenes' : initialTab);
+  } else if (preset && !previous.preset) remember({ ...previous, preset });
   if (previous.scope === scope && rig.matching && pins.length !== saved.length)
     setSaved(pins);
   const pending =

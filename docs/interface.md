@@ -111,8 +111,10 @@ Hover over a reading for its full label and value. Zoom in if the overview hides
   right.
 - **Rig options → Group pinned controls** puts pinned panels in one panel with
   numbered tabs. Narrow screens do this automatically.
-- Closing a pinned panel removes its pin. Pins clear when you load a different
-  rig.
+- Pin **Scenes** to have them open with every preset you load. This device
+  remembers it.
+- Closing a pinned panel removes its pin. Pins on blocks clear when you load a
+  different rig.
 
 ### What a block shows
 

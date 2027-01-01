@@ -93,7 +93,12 @@ export function FocusWorkspace({
     f.placeAt(id, next);
   };
   const waiting = rigBusy(vm, rig);
-  const bankNews = !!bankAlert(useBankProgress(vm.state));
+  const loading =
+    !rig.documentError &&
+    (vm.performSwitching || (!!f.pending && vm.running && !rig.matching));
+  // While a preset loads, the card over the map gives the bank's progress.
+  const news = !!bankAlert(useBankProgress(vm.state));
+  const bankNews = news && !vm.performSwitching;
   const historyBlocked = waiting || !rig.connected || !!vm.draftCount;
   const map = chainView === 'map';
   const label =
@@ -212,7 +217,8 @@ export function FocusWorkspace({
       : pins.findIndex((item) => item.id === id);
   };
   order.sort((a, b) => rank(a) - rank(b));
-  const tabs = pins.length > 0 && (
+  // The open panel's own pin needs no tab: a tab leads to another panel.
+  const tabs = pins.some((item) => item.id !== pin?.id) && (
     <div className="focus-pin-tabs" role="group" aria-label="Pinned controls">
       {pins.map((item, i) => (
         <Button
@@ -324,6 +330,8 @@ export function FocusWorkspace({
         index={order.indexOf(sceneKey)}
         count={count}
         onPin={f.toggleScenesPin}
+        loading={loading}
+        pinHint="Pin Scenes: open them with every preset"
         onClose={() => {
           if (f.scenesPinned) f.unpin('scenes');
           if (editingScenes) f.show(null);
@@ -388,6 +396,7 @@ export function FocusWorkspace({
         }}
         onFold={foldCurrent}
         tabs={grouped && open && !editingScenes ? tabs : null}
+        loading={loading}
       >
         {typeof children === 'function'
           ? children({ phone: f.phone, barHasCompare: true })

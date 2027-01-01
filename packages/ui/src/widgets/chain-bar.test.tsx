@@ -16,6 +16,7 @@ afterEach(cleanup);
 function control(extra: Partial<ChainCanvasControl> = {}): ChainCanvasControl {
   return {
     zoom: 0.9,
+    opened: true,
     follow: true,
     setFollow: vi.fn(),
     minimap: false,

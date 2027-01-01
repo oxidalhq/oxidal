@@ -371,7 +371,7 @@ export function RigHeader({
               Cancel
             </Button>
           )}
-          {!state.device_owned && (
+          {!state.device_owned && !performSwitching && (
             <Button
               aria-label="Resume audio"
               disabled={!connected || busy}
@@ -612,19 +612,21 @@ export function RigHeader({
           </ActionRow>
         </AdjustmentDialog>
       )}
-      {(state.phase !== 'running' || switching) && (
-        <Caption role="status">
-          {switching
-            ? 'Changing preset…'
-            : state.waiting_for_device
-              ? WAITING_FOR_DEVICE
-              : state.phase === 'starting'
-                ? 'Preparing sound…'
-                : state.phase === 'failed'
-                  ? 'Audio needs attention'
-                  : 'Audio stopped'}
-        </Caption>
-      )}
+      {/* Focus says it on the card over the map. */}
+      {(state.phase !== 'running' || switching) &&
+        !(focus && performSwitching && !state.waiting_for_device) && (
+          <Caption role="status">
+            {switching
+              ? 'Changing preset…'
+              : state.waiting_for_device
+                ? WAITING_FOR_DEVICE
+                : state.phase === 'starting'
+                  ? 'Preparing sound…'
+                  : state.phase === 'failed'
+                    ? 'Audio needs attention'
+                    : 'Audio stopped'}
+          </Caption>
+        )}
     </>
   );
 }

@@ -52,7 +52,7 @@ import {
   pathEmptiedBy,
 } from '../lib/chain-graph';
 import { cn } from '../lib/cn';
-import { fitClearOf } from '../lib/fit-docks';
+import { fitClearOf, READABLE } from '../lib/fit-docks';
 import { NOTE_WIDTH, noteScale, withNotes } from '../lib/note-space';
 import { useMedia } from '../lib/use-media';
 import { useRemembered } from '../lib/use-remembered';
@@ -504,6 +504,7 @@ export function ChainCanvas({
       selection = openingTarget.current,
       reserve = bottom,
       above = insetTop,
+      opening = false,
     ) => {
       if (!w) return;
       // Fit rig takes in every note too; opening a block frames the chain.
@@ -532,7 +533,7 @@ export function ChainCanvas({
           1.5,
         );
       const beside =
-        whole && freePan && box.current
+        (whole || initialZoom !== undefined) && freePan && box.current
           ? visibleSides(box.current, side, right)
           : { left: 0, right: 0 };
       const docks = fitClearOf(w, beside, scaleIn);
@@ -551,15 +552,22 @@ export function ChainCanvas({
           : 0.85;
       // A phone opening with nothing selected starts readable at the IN end
       // and pans along the chain; Fit rig still shows all of it.
-      const phoneStart = freePan && !whole && !target && fitRows;
+      // A long desktop rig does the same: shown whole, no name can be read.
+      const phoneStart =
+        freePan && !target && (whole ? opening && all < READABLE : fitRows);
       const s = whole
-        ? all
+        ? phoneStart
+          ? READABLE
+          : all
         : freePan
           ? (initialZoom ??
             (target || phoneStart ? Math.max(all, reading) : all))
           : Math.max(all, 0.6);
       let x = docks.left + (w - d.w * s) / 2 - d.x * s;
-      if (phoneStart && s > all) x = docks.left + side + 16 - d.x * s;
+      // At a zoom kept from the preset before, a longer chain starts at IN.
+      const long = initialZoom !== undefined && d.w * s > w - 2 * side;
+      if ((phoneStart && s > all) || (!whole && long))
+        x = docks.left + side + 16 - d.x * s;
       const y = top + (h - top - d.h * s) / 2 - d.y * s;
       if (!freePan && s > all) x = 24 + side;
       setSmooth(!freePan || whole);
@@ -631,7 +639,7 @@ export function ChainCanvas({
       setSize(next);
       // A restored desktop selection must not zoom an endpoint off screen on
       // first paint. Keep the readable selection framing on narrow screens.
-      fit(r.width, r.height, fitOnOpen);
+      fit(r.width, r.height, fitOnOpen, undefined, undefined, undefined, true);
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -823,9 +831,11 @@ export function ChainCanvas({
   // A control from outside reads the zoom and calls the same commands as the
   // floating toolbar's buttons.
   const zoom = view.s;
+  const measured = size.w > 0;
   useEffect(() => {
-    control?.reportZoom(zoom);
-  }, [control, zoom]);
+    // Before its first size, the canvas has no zoom of its own to report.
+    if (measured) control?.reportZoom(zoom);
+  }, [control, zoom, measured]);
   // The highest thing drawn: a block's top edge, or the label above a path.
   const highest = Math.min(
     ...nodes.map((n) => nodeY(n) - (n.lane !== undefined ? 70 : 30)),

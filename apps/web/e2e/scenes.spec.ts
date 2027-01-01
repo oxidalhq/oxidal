@@ -2083,6 +2083,42 @@ test('Focus pins Scenes beside a block and restores folded scenes', async ({
   }
 });
 
+test('Pinned Scenes opens with every preset until it is unpinned', async ({
+  page,
+  request,
+}) => {
+  const first = await publish(request, echoRig('Pinned one'));
+  const second = await publish(request, echoRig('Pinned two'));
+  const playing = await mockRig(page, request, first);
+  try {
+    await page.goto('/#rig');
+    const button = (name: string) =>
+      page.getByRole('button', { name, exact: true });
+    const title = (name: string) =>
+      page.getByRole('button', { name: 'Playing preset: ' + name });
+    await expect(title('Pinned one')).toBeVisible();
+    await button('Scenes · Clean').click();
+    await button('Pin Scenes').click();
+    const scenes = page.getByRole('region', { name: 'Pinned Scenes' });
+    await expect(scenes).toBeVisible();
+    // A footswitch, another screen or the arrows change the preset.
+    await playing.recall(second);
+    await expect(title('Pinned two')).toBeVisible();
+    await expect(scenes).toBeVisible();
+    await expect(
+      scenes.getByRole('button', { name: 'Scene 2: Lead' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(scenes).toBeVisible();
+    await button('Unpin Scenes').click();
+    await playing.recall(first);
+    await expect(title('Pinned one')).toBeVisible();
+    await expect(button('Pin Scenes')).toBeHidden();
+  } finally {
+    await remove(request, [first, second]);
+  }
+});
+
 test('Focus reports bank order and standby readiness independently', async ({
   page,
   request,
@@ -2378,8 +2414,12 @@ for (const { width, height } of [
       await expect(page.getByText('Preparing preset…')).toBeVisible();
       await send(record('preparing', 1, 'preparing'));
       await expect(
-        page.getByText('Preparing 1/2').filter({ visible: true }),
-      ).toHaveCount(1);
+        page.locator('[data-rig-switching]').getByText('Preparing 1/2'),
+      ).toBeVisible();
+      // The side reading stays in its place; a phone has only the card.
+      await expect(button(/^Gapless Bank Preparing 1\/2/)).toHaveCount(
+        wide ? 1 : 0,
+      );
       await button('Gapless Bank details').click();
       await expect(details).toContainText(
         '1 of 2 ready. Preparing Bank second.',
@@ -2703,9 +2743,11 @@ test('mixed rig authoring: Focus ignores a late graph after another recall', asy
     await expect(focus.getByText('Loading signal path…')).toBeVisible({
       timeout: 20000,
     });
-    await expect(focus.locator('[data-block]')).toHaveCount(0);
+    // The last map stays in view, out of reach, until the next one is ready.
+    await expect(focus.locator('[data-block]')).toHaveCount(1);
+    await expect(focus.locator('[inert] [data-block]')).toHaveCount(1);
     await expect(
-      focus.getByRole('button', { name: 'Save preset' }),
+      focus.getByRole('button', { name: 'Save preset', disabled: false }),
     ).toHaveCount(0);
     await playing.recall(last);
     await expect(title).toHaveText('Last song', { timeout: 20000 });
@@ -2794,9 +2836,11 @@ test('mixed rig authoring: Focus waits for worker confirmation and follows a rev
     playing.requestPreset(second);
     await (await document).finished();
     await expect(pending).toBeVisible();
-    await expect(focus.locator('[data-block]')).toHaveCount(0);
+    // The last map stays in view, out of reach, until the next one is ready.
+    await expect(focus.locator('[data-block]')).toHaveCount(1);
+    await expect(focus.locator('[inert] [data-block]')).toHaveCount(1);
     await expect(
-      focus.getByRole('button', { name: 'Save preset' }),
+      focus.getByRole('button', { name: 'Save preset', disabled: false }),
     ).toHaveCount(0);
     await playing.recall(first);
     await expect(pending).toHaveCount(0);

@@ -29,6 +29,8 @@ export type ChainCanvasCommands = {
 export type ChainCanvasControl = ChainCanvasCommands & {
   /** The map's zoom: 1 is full size. */
   zoom: number;
+  /** A map has opened, so `zoom` is one the player has seen. */
+  opened: boolean;
   /** The map moves to show a block when it is selected or moved. */
   follow: boolean;
   setFollow: (on: boolean) => void;
@@ -51,7 +53,9 @@ export type ChainCanvasControl = ChainCanvasCommands & {
 };
 
 export function useChainCanvasControl(): ChainCanvasControl {
-  const [zoom, setZoom] = useState(1);
+  const [seen, setZoom] = useState<number | null>(null);
+  const zoom = seen ?? 1;
+  const opened = seen !== null;
   const [drawingTop, setDrawingTop] = useState(Infinity);
   const [follow, setFollow] = useState(true);
   // The same remembered choice as the map's own minimap button.
@@ -73,6 +77,7 @@ export function useChainCanvasControl(): ChainCanvasControl {
   return useMemo(
     () => ({
       zoom,
+      opened,
       follow,
       setFollow,
       minimap,
@@ -89,6 +94,17 @@ export function useChainCanvasControl(): ChainCanvasControl {
       centre: () => run('centre'),
       panBy,
     }),
-    [zoom, drawingTop, follow, minimap, setMinimap, list, attach, run, panBy],
+    [
+      zoom,
+      opened,
+      drawingTop,
+      follow,
+      minimap,
+      setMinimap,
+      list,
+      attach,
+      run,
+      panBy,
+    ],
   );
 }

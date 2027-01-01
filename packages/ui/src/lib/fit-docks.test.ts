@@ -4,7 +4,7 @@
 
 import { expect, it } from 'vitest';
 
-import { fitClearOf } from './fit-docks';
+import { fitClearOf, READABLE } from './fit-docks';
 
 // A 700 px wide rig, as large as it fits up to 1.5×, never below 2%.
 const scaleIn = (width: number) =>
@@ -21,4 +21,12 @@ it('fits the whole canvas when docks leave a narrow gap', () => {
     left: 0,
     right: 0,
   });
+});
+
+it('keeps docks clear of a short rig that can still be read', () => {
+  // A 1191 px window, where a short rig would fill the whole canvas at 1.34×.
+  const docks = { left: 315, right: 315 };
+  const short = (width: number) => Math.min(1.34, (width - 200) / 560);
+  expect(short(561)).toBeGreaterThan(READABLE);
+  expect(fitClearOf(1191, docks, short)).toBe(docks);
 });

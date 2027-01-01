@@ -11,6 +11,7 @@ import { ChainWorkspace } from './chain-workspace';
 
 const canvas: ChainCanvasControl = {
   zoom: 1,
+  opened: true,
   follow: true,
   setFollow: vi.fn(),
   minimap: false,

@@ -876,7 +876,11 @@ function InstrumentApp({
             <div
               className={
                 'workspace-content px-page' +
-                (view === 'rig' && !audioRunning && !loadingFocusRig
+                (view === 'rig' &&
+                !audioRunning &&
+                !loadingFocusRig &&
+                // Focus fits its rig to the screen, playing or not.
+                !(focus && mixedPresent)
                   ? ' pt-4'
                   : '')
               }

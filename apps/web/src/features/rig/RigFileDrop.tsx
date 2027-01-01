@@ -73,7 +73,8 @@ export function RigFileDrop({
   children: ReactNode;
 }) {
   const { rig, vm } = props;
-  const empty = vm.nodes.length === 0;
+  // A preset on its way is not an empty rig.
+  const empty = vm.nodes.length === 0 && !vm.performSwitching;
   // Presets drop into a stopped rig's draft too; model files need live audio.
   const ready =
     enabled &&

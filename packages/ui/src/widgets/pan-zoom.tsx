@@ -250,8 +250,8 @@ export function PanZoom({
   }, [still, freePan, zoomAt]);
 
   useEffect(() => {
-    control?.reportZoom(still ? 1 : view.s);
-  }, [control, still, view.s]);
+    if (still || size.w > 0) control?.reportZoom(still ? 1 : view.s);
+  }, [control, still, view.s, size.w]);
   useEffect(() => {
     if (!control) return;
     control.attach({

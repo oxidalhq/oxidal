@@ -61,30 +61,7 @@ const KIND_LABEL = {
   other: 'Effect',
 } as const;
 
-/**
- * The chain: one renderer (RouteTree) for every preset shape — a straight
- * chain, a routing tree with nested splits, and scene lanes with effects ahead
- * of, inside and after them — and the split row with each split's path
- * levels. A shape the route editor cannot read is drawn folded into paths and
- * cannot be rearranged. Every drag has a key and a button path. In the Rig's
- * work area the chain bar holds Map or Tree and the map's tools (`view`,
- * `control`); without them the map keeps its own floating tools.
- * @see docs/interface.md
- */
-/** Drawing-only names for a stereo TONE3000 chain's split and lanes. */
-
-export function RigChainSurface({
-  changedBlocks,
-  rig,
-  vm,
-  focus,
-  notes,
-  onNotes,
-  view: viewIn,
-  onView,
-  control,
-  insetSide,
-}: RigViewProps & {
+type SurfaceProps = RigViewProps & {
   /** Notes on the Focus map, and how to change them; absent off the map. */
   notes?: CanvasNoteData[];
   onNotes?: (notes: CanvasNoteData[]) => void;
@@ -96,6 +73,50 @@ export function RigChainSurface({
   control?: ChainCanvasControl;
   /** Room the map keeps clear at each side, for the edge lanes. */
   insetSide?: number;
+};
+
+/**
+ * The chain: one renderer (RouteTree) for every preset shape — a straight
+ * chain, a routing tree with nested splits, and scene lanes with effects ahead
+ * of, inside and after them — and the split row with each split's path
+ * levels. A shape the route editor cannot read is drawn folded into paths and
+ * cannot be rearranged. Every drag has a key and a button path. In the Rig's
+ * work area the chain bar holds Map or Tree and the map's tools (`view`,
+ * `control`); without them the map keeps its own floating tools.
+ * @see docs/interface.md
+ */
+export function RigChainSurface(props: SurfaceProps) {
+  // While a new preset loads, the map before it stays, faded and out of reach,
+  // instead of an empty canvas. The loading note over it says what is coming.
+  const [drawn, keep] = useState<SurfaceProps | null>(null);
+  const { focus, rig, vm } = props;
+  const loading =
+    !!focus &&
+    !rig.documentError &&
+    (vm.performSwitching || (!vm.canvasRoute && !!focus.pending));
+  if (vm.canvasRoute && !loading && drawn !== props) keep(props);
+  return loading && drawn ? (
+    <ChainSurface {...drawn} leaving />
+  ) : (
+    <ChainSurface {...props} />
+  );
+}
+
+function ChainSurface({
+  leaving = false,
+  changedBlocks,
+  rig,
+  vm,
+  focus,
+  notes,
+  onNotes,
+  view: viewIn,
+  onView,
+  control,
+  insetSide,
+}: SurfaceProps & {
+  /** The next preset is loading: show this one faded, and take no presses. */
+  leaving?: boolean;
 }) {
   const tempo = useTempo();
   const {
@@ -314,6 +335,8 @@ export function RigChainSurface({
   return (
     <>
       <div
+        inert={leaving}
+        data-leaving={leaving || undefined}
         className={
           control
             ? // In the work area a tall tree or list scrolls inside the chain's room.
@@ -584,8 +607,11 @@ export function ChainDrawing({
   flowing?: boolean;
 }) {
   const vertical = useVerticalRig() && !focus;
+  // A new preset draws a new map. Beside a phone, whose map opens at reading
+  // size, it keeps the zoom the player had with the preset before.
   const [framing, setFraming] = useState<{ map: boolean; zoom?: number }>({
     map,
+    zoom: focus && !focus.phone && control?.opened ? control.zoom : undefined,
   });
   if (framing.map !== map) {
     setFraming({ map, zoom: focus ? control?.zoom : undefined });
