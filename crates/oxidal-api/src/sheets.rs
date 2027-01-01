@@ -31,9 +31,9 @@ use std::{
 use store::{Registry, Save, SheetError};
 
 const MAX_SOURCE: usize = 64 * 1024;
-pub(super) const MAX_REGISTRY: usize = 4 * 1024 * 1024;
-const MAX_SHEETS: usize = 128;
-const MAX_LINKS: usize = 512;
+/// The card decides how many sheets there are. This only protects the memory
+/// from a damaged file: it has room for tens of thousands of songs.
+pub(super) const MAX_REGISTRY: usize = 100 * 1024 * 1024;
 const WRITE_BODY_LIMIT: usize = MAX_SOURCE * 12 + 4096;
 const RESTORE_BODY_LIMIT: usize = MAX_REGISTRY + 4096;
 pub(super) const FILE_NAME: &str = "chord-sheets.json";

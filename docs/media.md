@@ -529,9 +529,8 @@ Existing headings work without editing the sheet. For a custom ChordPro label su
 | ------------------ | -------------- |
 | One sheet's source | 64 KiB         |
 | Title              | 120 characters |
-| Sheets             | 128            |
-| Links              | 512            |
-| All sheet data     | 4 MiB          |
+| Sheets and links   | The free space |
+| All sheet data     | 100 MiB        |
 
 ### For developers
 
