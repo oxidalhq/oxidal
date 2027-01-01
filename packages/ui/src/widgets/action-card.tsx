@@ -16,6 +16,25 @@ export function ActionCards({ children }: { children: ReactNode }) {
   );
 }
 
+/** Smaller tools under the cards. They wrap, so none is ever out of sight. */
+export function ToolRow({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex min-w-0 flex-wrap gap-1.5"
+    >
+      {children}
+    </div>
+  );
+}
+
 /** A button that opens a tool, with a picture and a line saying what it does. */
 export function ActionCard({
   icon,

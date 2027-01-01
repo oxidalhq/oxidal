@@ -187,6 +187,8 @@ export function ScenePads({
         >
           {scenes.map((scene, i) => {
             const on = scene.id === active;
+            // A change that is still fading shows on the tab itself: a word
+            // beside the tabs would take their room and move them.
             return (
               <div
                 key={scene.id}
@@ -202,18 +204,20 @@ export function ScenePads({
                   {...holdProps(scene)}
                   // As C2 on a phone: the sounding scene keeps its name, the
                   // others show their number (the label still names them).
-                  className={`relative flex items-center gap-2 py-1 pl-3 text-sm focus-visible:outline-2 focus-visible:outline-ring ${wrap ? `min-h-touch w-full min-w-0 overflow-hidden rounded-md border pr-9 text-left ${on ? 'border-foreground bg-accent font-semibold' : 'border-border hover:bg-accent'}` : `min-h-control rounded-t-lg border border-b-0 pr-9 [@media(pointer:coarse)]:min-h-touch [@media(pointer:coarse)]:min-w-28 [@media(pointer:coarse)]:pr-14 ${on ? '-mb-px border-border bg-card font-semibold' : 'border-transparent text-muted-foreground hover:bg-accent max-md:min-w-10! max-md:justify-center max-md:pr-3!'}`} ${on && fading ? 'animate-pulse' : ''}`}
+                  className={`relative flex items-center gap-2 py-1 pl-3 text-sm focus-visible:outline-2 focus-visible:outline-ring ${wrap ? `min-h-touch w-full min-w-0 overflow-hidden rounded-md border pr-9 text-left ${on ? 'border-foreground bg-foreground font-semibold text-background' : 'border-border hover:bg-accent'}` : `min-h-control rounded-t-lg border border-b-0 pr-9 [@media(pointer:coarse)]:min-h-touch [@media(pointer:coarse)]:min-w-28 [@media(pointer:coarse)]:pr-14 ${on ? '-mb-px border-border bg-card font-semibold' : 'border-transparent text-muted-foreground hover:bg-accent max-md:min-w-10! max-md:justify-center max-md:pr-3!'}`} ${on && fading ? 'animate-pulse' : ''}`}
                 >
                   <span
                     aria-hidden="true"
                     className={
                       wrap
-                        ? 'absolute inset-x-0 top-0 h-0.75'
+                        ? `absolute inset-x-0 top-0 ${on ? 'h-1.5' : 'h-0.75'}`
                         : 'absolute inset-x-2 top-0 h-0.5 rounded-full'
                     }
                     style={{ background: sceneColour(i) }}
                   />
-                  <span className="font-mono text-xs text-muted-foreground">
+                  <span
+                    className={`font-mono text-xs ${wrap && on ? '' : 'text-muted-foreground'}`}
+                  >
                     {i + 1}
                   </span>{' '}
                   <span
@@ -234,7 +238,7 @@ export function ScenePads({
                     size="icon-sm"
                     // A phone has no hover: a number-only tab has no room for
                     // a hidden ⋯, and pressing the tab brings its own ⋯.
-                    className={`absolute top-1/2 right-0.5 size-7 -translate-y-1/2 ${on ? '' : `opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100 ${wrap ? '[@media(hover:none)]:hidden' : 'max-md:hidden'}`}`}
+                    className={`absolute top-1/2 right-0.5 size-7 -translate-y-1/2 ${on ? (wrap ? 'text-background' : '') : `opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100 ${wrap ? '[@media(hover:none)]:hidden' : 'max-md:hidden'}`}`}
                     aria-label={`More for scene ${scene.name}`}
                     aria-haspopup="dialog"
                     disabled={disabled}
@@ -247,10 +251,11 @@ export function ScenePads({
             );
           })}
         </div>
-        <span className="flex shrink-0 items-baseline gap-3 pb-2 text-xs text-muted-foreground">
-          {fading && 'fading…'}
-          {extra}
-        </span>
+        {extra && (
+          <span className="flex shrink-0 items-baseline gap-3 pb-2 text-xs text-muted-foreground">
+            {extra}
+          </span>
+        )}
       </section>
     );
   return (

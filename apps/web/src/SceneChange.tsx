@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import { Waveform } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 
-import { Button } from '@oxidal/design-system/components/button';
+import {
+  Button,
+  type ButtonProps,
+} from '@oxidal/design-system/components/button';
 import {
   Segment,
   SegmentedControl,
@@ -29,12 +33,14 @@ export function SceneChange({
   preset,
   disabled,
   trails = false,
+  variant = 'ghost',
 }: {
   /** The preset's stable id. */
   preset: string;
   disabled?: boolean;
   /** Input-gated branches keep their effect histories audible. */
   trails?: boolean;
+  variant?: ButtonProps['variant'];
 }) {
   const [blends, setBlends] = useState<SceneBlends | null | 'unsupported'>(
     null,
@@ -74,13 +80,13 @@ export function SceneChange({
     <>
       <Button
         type="button"
-        variant="ghost"
+        variant={variant}
         size="sm"
         aria-label={`Scene change: ${blend ? `blend ${seconds(blend)}` : trails ? 'trails' : 'cut'}`}
         disabled={disabled}
         onClick={() => setOpen(true)}
       >
-        Scene change ·{' '}
+        <Waveform aria-hidden="true" /> Scene change ·{' '}
         {blend ? `blend ${seconds(blend)}` : trails ? 'tails ring out' : 'cut'}
       </Button>
       {open && (

@@ -130,7 +130,7 @@ export function FocusWorkspace({
       }
     >
       <span className="truncate">
-        {vm.soundingScene && !upright ? <>Scene · {showScene}</> : showScene}
+        {vm.soundingScene && !upright ? <>Scenes · {showScene}</> : showScene}
       </span>
       <CaretDown />
     </Button>

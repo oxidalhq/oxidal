@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { DotsThree, GridFour, SlidersHorizontal } from '@phosphor-icons/react';
+import {
+  ArrowsLeftRight,
+  DotsThree,
+  GridFour,
+  Note,
+  SlidersHorizontal,
+} from '@phosphor-icons/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { Badge } from '@oxidal/design-system/components/badge';
@@ -23,6 +29,7 @@ import { DockableSheet } from '@oxidal/design-system/patterns/tool-dock';
 import {
   ActionCard,
   ActionCards,
+  ToolRow,
 } from '@oxidal/design-system/widgets/action-card';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
@@ -159,6 +166,67 @@ export function SceneEditor({
     );
     return () => setCommands('rig-scenes', null);
   }, [sceneList]);
+  const offered = settings.offered.length + nativeSettings.offered.length;
+  const toolLook = {
+    size: 'sm',
+    variant: focus ? 'secondary' : 'ghost',
+  } as const;
+  // Focus: a row of their own. Classic: in the menu beside the tabs.
+  const sceneTools = (
+    <>
+      {editingScene && (
+        <Button
+          {...toolLook}
+          onClick={() => {
+            setOptionsOpen(false);
+            setSettingsOpen(true);
+          }}
+        >
+          <SlidersHorizontal aria-hidden="true" /> Scene settings
+          {offered > 0 ? ` · ${offered}` : ''}
+        </Button>
+      )}
+      {(state.control?.scenes?.scenes.length ?? 0) > 1 && (
+        <Button
+          {...toolLook}
+          ref={focus ? sceneOptions : undefined}
+          onClick={() => {
+            setOptionsOpen(false);
+            setCompare(true);
+          }}
+        >
+          <ArrowsLeftRight aria-hidden="true" /> Compare scenes
+        </Button>
+      )}
+      {editingScene && matching && (
+        <Button
+          {...toolLook}
+          disabled={waiting}
+          onClick={() => {
+            setOptionsOpen(false);
+            setNote({
+              revision: matching.revision,
+              id: editingScene.id,
+              name: editingScene.name,
+            });
+          }}
+        >
+          <Note aria-hidden="true" /> Scene note
+        </Button>
+      )}
+      {matching && (
+        <SceneChange
+          preset={matching.manifest.id}
+          disabled={waiting}
+          variant={toolLook.variant}
+          trails={
+            matching.manifest.extensions['urn:oxidal:authoring']
+              ?.scene_tails === 'preserve'
+          }
+        />
+      )}
+    </>
+  );
   return (
     <>
       <SceneGrid rig={rig} vm={vm} open={gridOpen} onOpenChange={setGridOpen} />
@@ -301,90 +369,39 @@ export function SceneEditor({
       {!!state.control?.scenes?.scenes.length && (
         <ScenePads
           extra={
-            // As C2: the tabs, then one quiet ⋯ holding the scene tools.
-            <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  ref={sceneOptions}
-                  aria-label="Scene options"
-                  title="Edit scenes, scene settings and how scenes change"
+            // Focus shows these tools below the tabs instead.
+            !focus && (
+              <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    ref={sceneOptions}
+                    aria-label="Scene options"
+                    title="Edit scenes, scene settings and how scenes change"
+                  >
+                    <DotsThree weight="bold" aria-hidden="true" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  className="grid w-72 gap-1 p-1.5 [&>button]:justify-start"
                 >
-                  <DotsThree weight="bold" aria-hidden="true" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="grid w-72 gap-1 p-1.5 [&>button]:justify-start"
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={waiting || !matching}
-                  onClick={() => {
-                    setOptionsOpen(false);
-                    setGridOpen(true);
-                  }}
-                >
-                  Edit scenes
-                </Button>
-                {editingScene && matching && (
                   <Button
-                    size="sm"
                     variant="ghost"
-                    disabled={waiting}
+                    size="sm"
+                    disabled={waiting || !matching}
                     onClick={() => {
                       setOptionsOpen(false);
-                      setNote({
-                        revision: matching.revision,
-                        id: editingScene.id,
-                        name: editingScene.name,
-                      });
+                      setGridOpen(true);
                     }}
                   >
-                    Scene note
+                    Edit scenes
                   </Button>
-                )}
-                {state.control.scenes.scenes.length > 1 && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setOptionsOpen(false);
-                      setCompare(true);
-                    }}
-                  >
-                    Compare scenes
-                  </Button>
-                )}
-                {editingScene && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setOptionsOpen(false);
-                      setSettingsOpen(true);
-                    }}
-                  >
-                    <SlidersHorizontal aria-hidden="true" /> Scene settings
-                    {settings.offered.length + nativeSettings.offered.length > 0
-                      ? ` · ${settings.offered.length + nativeSettings.offered.length}`
-                      : ''}
-                  </Button>
-                )}
-                {matching && (
-                  <SceneChange
-                    preset={matching.manifest.id}
-                    disabled={waiting}
-                    trails={
-                      matching.manifest.extensions['urn:oxidal:authoring']
-                        ?.scene_tails === 'preserve'
-                    }
-                  />
-                )}
-              </PopoverContent>
-            </Popover>
+                  {sceneTools}
+                </PopoverContent>
+              </Popover>
+            )
           }
           onMenu={setMenu}
           compact
@@ -419,23 +436,26 @@ export function SceneEditor({
         )}
       {focus ? (
         !!sceneList?.length && (
-          <ActionCards>
-            <Morph
-              card
-              state={state}
-              rig={rig}
-              disabled={waiting || !matching || !vm.running}
-            />
-            <ActionCard
-              icon={<GridFour />}
-              title="Edit scene blocks"
-              disabled={waiting || !matching}
-              onClick={() => setGridOpen(true)}
-            >
-              Choose which blocks play in each scene
-            </ActionCard>
-            {stomps}
-          </ActionCards>
+          <>
+            <ActionCards>
+              <Morph
+                card
+                state={state}
+                rig={rig}
+                disabled={waiting || !matching || !vm.running}
+              />
+              <ActionCard
+                icon={<GridFour />}
+                title="Edit scene blocks"
+                disabled={waiting || !matching}
+                onClick={() => setGridOpen(true)}
+              >
+                Choose which blocks play in each scene
+              </ActionCard>
+              {stomps}
+            </ActionCards>
+            <ToolRow label="Scene tools">{sceneTools}</ToolRow>
+          </>
         )
       ) : (
         <Morph

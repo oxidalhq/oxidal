@@ -168,7 +168,7 @@ moment.
 
 ### Scenes, saving and history
 
-- **Compare settings** — Open **Scenes → Scene options (…) → Compare scenes** on a rig with two or more scenes. Pick a pair to see which path gains, effect controls and bypass settings differ. The playing scene stays selected. The comparison uses the loaded scene definitions and excludes pending edits.
+- **Compare settings** — Open **Scenes → Compare scenes** on a rig with two or more scenes. Pick a pair to see which path gains, effect controls and bypass settings differ. The playing scene stays selected. The comparison uses the loaded scene definitions and excludes pending edits.
 - **Compare playback** — In Focus, click the health dot beside Mute and choose [Rig health](monitoring.md#rig-health-in-focus). On phones, find the dot under **Preset actions (…)**. Check the recorded output peaks, DSP load and xruns for scenes you played.
 
 | What you see              | Meaning                                                       |
@@ -298,7 +298,7 @@ never change the sound.
 
 ## Gig Mode
 
-In Rig, select a scene and open **Scene options (…) → Scene note**. Edit
+In Rig, select a scene and open **Scenes → Scene note**. Edit
 the playing instruction and tap **Save note**. Both Gig Mode layouts show
 the note below the scene name. Each scene can have one line of up to 80
 characters. All versions of the preset on this device share the note.

@@ -3,20 +3,24 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import {
-  DotsThree,
+  ArrowsLeftRight,
   Footprints,
   GridFour,
   Intersect,
+  Note,
+  SlidersHorizontal,
+  Waveform,
 } from '@phosphor-icons/react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import { Button } from '@oxidal/design-system/components/button';
 import { GaplessBank } from '@oxidal/design-system/patterns/gapless-bank';
 import {
   ActionCard,
   ActionCards,
+  ToolRow,
 } from '@oxidal/design-system/widgets/action-card';
 
 import { ScenePads } from '../../web/src/ScenePads';
@@ -39,7 +43,15 @@ const rigs = [
 ];
 const none = () => {};
 
-function Panel({ morph }: { morph?: string }) {
+function Panel({
+  morph,
+  fading = false,
+  onSelect,
+}: {
+  morph?: string;
+  fading?: boolean;
+  onSelect?: () => void;
+}) {
   const [active, setActive] = useState('Classic Rock');
   const [collapsed, setCollapsed] = useState(true);
   return (
@@ -53,15 +65,13 @@ function Panel({ morph }: { morph?: string }) {
           wrap
           scenes={scenes}
           active={active}
-          fading={false}
+          fading={fading}
           disabled={false}
-          onSelect={setActive}
+          onSelect={(id) => {
+            setActive(id);
+            onSelect?.();
+          }}
           onMenu={none}
-          extra={
-            <Button variant="ghost" size="icon-sm" aria-label="Scene options">
-              <DotsThree weight="bold" aria-hidden="true" />
-            </Button>
-          }
         />
         <ActionCards>
           <ActionCard
@@ -79,6 +89,20 @@ function Panel({ morph }: { morph?: string }) {
             Turn several blocks on and off with one press
           </ActionCard>
         </ActionCards>
+        <ToolRow label="Scene tools">
+          <Button variant="secondary" size="sm">
+            <SlidersHorizontal aria-hidden="true" /> Scene settings · 8
+          </Button>
+          <Button variant="secondary" size="sm">
+            <ArrowsLeftRight aria-hidden="true" /> Compare scenes
+          </Button>
+          <Button variant="secondary" size="sm">
+            <Note aria-hidden="true" /> Scene note
+          </Button>
+          <Button variant="secondary" size="sm">
+            <Waveform aria-hidden="true" /> Scene change · tails ring out
+          </Button>
+        </ToolRow>
         <GaplessBank
           entries={rigs.map((name, i) => ({
             id: name,
@@ -120,3 +144,38 @@ export const Scenes: StoryObj = {
 };
 
 export const Morphing: StoryObj = { render: () => <Panel morph="67%" /> };
+
+function Changing() {
+  const [fading, setFading] = useState(false);
+  return (
+    <Panel
+      fading={fading}
+      onSelect={() => {
+        setFading(true);
+        setTimeout(() => setFading(false), 900);
+      }}
+    />
+  );
+}
+
+/** The tabs keep their place and size while a scene change fades in. */
+export const Fading: StoryObj = {
+  render: () => <Changing />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const tabs = canvas.getByRole('group', { name: 'Scenes' });
+    const boxes = () =>
+      within(tabs)
+        .getAllByRole('button', { name: /^Scene \d/ })
+        .map((tab) => {
+          const { x, y, width, height } = tab.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round);
+        });
+    const before = boxes();
+    await userEvent.click(canvas.getByRole('button', { name: /^Scene 2/ }));
+    await expect(tabs).toHaveAttribute('aria-busy', 'true');
+    await expect(boxes()).toEqual(before);
+    await waitFor(() => expect(tabs).toHaveAttribute('aria-busy', 'false'));
+    await expect(boxes()).toEqual(before);
+  },
+};

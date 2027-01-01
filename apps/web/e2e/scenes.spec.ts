@@ -3724,10 +3724,11 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
       ).toBeVisible();
     }
     await page.getByRole('button', { name: 'Scenes · Clean' }).click();
-    await page
-      .getByRole('button', { name: 'Scene options', exact: true })
-      .click();
-    await page.getByRole('button', { name: 'Compare scenes' }).click();
+    // The tools show without opening a menu first.
+    const compare = page
+      .getByRole('group', { name: 'Scene tools' })
+      .getByRole('button', { name: 'Compare scenes' });
+    await compare.click();
     const dialog = page.getByRole('dialog', { name: 'Compare scenes' });
     await expect(dialog.getByText('1 difference')).toBeVisible();
     await dialog.getByRole('combobox', { name: 'First scene' }).click();
@@ -3737,9 +3738,7 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
     ).toContainText('Clean');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(
-      page.getByRole('button', { name: 'Scene options', exact: true }),
-    ).toBeFocused();
+    await expect(compare).toBeFocused();
     if (desktop) {
       await page
         .getByRole('button', { name: /^Morph/ })

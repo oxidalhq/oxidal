@@ -69,6 +69,32 @@ it('ignores number keys while typing or while disabled', () => {
   expect(onSelect).not.toHaveBeenCalled();
 });
 
+it('shows a fading change on the tabs without a word that takes their room', () => {
+  const view = (fading: boolean) => (
+    <ScenePads
+      compact
+      wrap
+      scenes={scenes}
+      active="b"
+      fading={fading}
+      disabled={false}
+      onSelect={vi.fn()}
+    />
+  );
+  const { container, rerender } = render(view(false));
+  const still = container.textContent;
+  rerender(view(true));
+  expect(container).toHaveTextContent(still!);
+  expect(container.textContent).toBe(still);
+  expect(screen.getByRole('group', { name: 'Scenes' })).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+  expect(screen.getByRole('button', { name: 'Scene 2: Crunch' })).toHaveClass(
+    'animate-pulse',
+  );
+});
+
 it('reapplies the last named scene by touch or keyboard after a manual stomp change', () => {
   const onSelect = vi.fn();
   render(
