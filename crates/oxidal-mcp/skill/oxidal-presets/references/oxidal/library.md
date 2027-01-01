@@ -73,15 +73,20 @@ leaves the assignment unavailable until you choose another one.
 without restarting audio. During preparation, **Even out levels before
 restarting** checks just the selected group by default. Allow time for the
 measurement before playing. It uses processor time and can cause dropouts.
+The bank loads after the last scene is measured. The page shows how many
+scenes are done. Choose **Load now without evening out** to stop measuring,
+keep the levels measured so far and load the bank.
 
 1. Tap a rig name or the pencil to choose a starting scene and a fade
    from 1 to 250 ms. The
    default fade is 10 ms. The incoming rig can take additional time to prime.
    Set Rig spillover on the outgoing rig to preserve its delay and reverb tails.
 2. **Prepare & restart audio** loads the whole bank beside the playing rig.
-   Playing a Library preset from outside the bank loads just that preset. Play
-   a bank member to load the whole bank again.
-3. Open **What loads first** to prioritise upcoming songs within the bank.
+   If you pick an unprepared Library preset outside a saved bank, Oxidal
+   starts just that preset so you can try it sooner. The saved bank and its
+   mappings stay intact. Pads return to Not loaded. Play a bank member to load
+   the whole bank again.
+3. Open **What loads first**, above the list, to prioritise upcoming songs within the bank.
    Refresh the order after changing songs. Repeated songs use one prepared
    copy of the same revision. The optional Pi 5 estimate
    uses model counts, effect counts and buffer size at 48 kHz. Check the
@@ -106,7 +111,8 @@ bank available. Tap a ready bank pad to return.
 | ----------- | ------------------------------------------------------------------ |
 | Playing     | The current rig receives live input.                               |
 | Ready       | The worker loaded this rig. Tap to crossfade.                      |
-| Waiting     | The rig is in the bank but cannot be recalled from a bank pad yet. |
+| Waiting     | The rig is queued in the load that is running.                     |
+| Not loaded  | The rig is in the bank but cannot be recalled from a bank pad yet. |
 | Unavailable | Resolve the reported error before trying again.                    |
 
 Open the bank in Edit or Perform. Changing a bank pad leaves song position
@@ -142,7 +148,7 @@ unassigned program or missing scene leaves the current rig playing.
 Before testing footswitches, open **Settings → MIDI → Gapless Bank programs**.
 Choose **Chocolate 1 · scenes and rigs**, check A–D, then **Save program layout**.
 Without a bank layout, Program Changes can recall a Set list preset outside
-the prepared group and return bank pads to Waiting. Prepare the bank in
+the prepared group and return bank pads to Not loaded. Prepare the bank in
 Library, then open **Perform → Play**.
 
 Select **Manual** or **Auto Scene** per controller in Perform. The info
@@ -250,7 +256,8 @@ Open a scene's menu in Rig to manage scenes without leaving the preset:
 
 Scene edits wait until you save or discard pending **Update scene** changes.
 
-A scene can also keep values for plugin controls (up to 32). Its settings
+A scene can also keep values for block controls (up to 32). Turning a knob in
+the Rig adds it. Its settings
 list shows each as **glides** for smooth controls or **switches when silent**
 for stepped ones. See scene changes and stepped controls.
 

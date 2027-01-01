@@ -6,6 +6,7 @@
 // effect in Oxidal's own presets, the presets themselves, the installed LV2
 // effects and the product documentation.
 // Usage: node scripts/preset-guide.mjs <lv2.json> <captures.json>
+//    or: node scripts/preset-guide.mjs --docs, for the product documentation alone
 // Then format the skill with Prettier.
 // Both inputs are lists read from a device: usable effects with their controls,
 // and capture names by ID.
@@ -15,8 +16,6 @@ import { allFactoryRecipes } from '../apps/web/src/factoryCatalog.ts';
 import { factoryVoices } from '../apps/web/src/factoryVoices.ts';
 
 const [, , lv2File, gearFile] = process.argv;
-const effects = JSON.parse(readFileSync(lv2File, 'utf8'));
-const names = JSON.parse(readFileSync(gearFile, 'utf8'));
 const crate = new URL('../crates/oxidal-mcp/', import.meta.url);
 const references = new URL('skill/oxidal-presets/references/', crate);
 mkdirSync(new URL('oxidal/', references), { recursive: true });
@@ -33,6 +32,45 @@ const head = [
   .join('\n');
 const page = (name, text) =>
   writeFileSync(new URL(name, references), `${head}\n\n${text.trim()}\n`);
+// Product documentation, with links that would lead nowhere made plain.
+const docs = {
+  bloom: 'native-bloom',
+  echo: 'native-echo',
+  filter: 'native-filter',
+  fuzz: 'native-fuzz',
+  hold: 'native-hold',
+  moment: 'native-moment',
+  motion: 'native-motion',
+  pitch: 'native-pitch',
+  sustain: 'native-sustain',
+  swell: 'native-swell',
+  wah: 'native-wah',
+  scenes: 'mixed-engine',
+  morph: 'morph',
+  'preset-format': 'presets/format',
+  'lv2-host': 'lv2',
+  'lv2-packs': 'lv2-plugins',
+  capacity: 'capacity',
+  performance: 'performance',
+  library: 'library',
+  midi: 'midi',
+  audio: 'audio',
+  'nam-engine': 'native-tone3000',
+  'factory-collection': 'factory-collection',
+};
+for (const [name, file] of Object.entries(docs)) {
+  const text = readFileSync(
+    new URL(`../docs/${file}.md`, import.meta.url),
+    'utf8',
+  )
+    .replace(/<!--[\s\S]*?-->\s*/g, '')
+    .replace(/(!?)\[([^\]]*)\]\((?!https?:)[^)]*\)/g, '$2');
+  page(`oxidal/${name}.md`, text);
+}
+if (lv2File === '--docs') process.exit();
+
+const effects = JSON.parse(readFileSync(lv2File, 'utf8'));
+const names = JSON.parse(readFileSync(gearFile, 'utf8'));
 const data = (name, value) => {
   writeFileSync(new URL(`data/${name}`, crate), JSON.stringify(value) + '\n');
   writeFileSync(
@@ -307,41 +345,6 @@ ${presets
   .join('\n\n')}`,
 );
 
-// Product documentation, with links that would lead nowhere made plain.
-const docs = {
-  bloom: 'native-bloom',
-  echo: 'native-echo',
-  filter: 'native-filter',
-  fuzz: 'native-fuzz',
-  hold: 'native-hold',
-  moment: 'native-moment',
-  motion: 'native-motion',
-  pitch: 'native-pitch',
-  sustain: 'native-sustain',
-  swell: 'native-swell',
-  wah: 'native-wah',
-  scenes: 'mixed-engine',
-  morph: 'morph',
-  'preset-format': 'presets/format',
-  'lv2-host': 'lv2',
-  'lv2-packs': 'lv2-plugins',
-  capacity: 'capacity',
-  performance: 'performance',
-  library: 'library',
-  midi: 'midi',
-  audio: 'audio',
-  'nam-engine': 'native-tone3000',
-  'factory-collection': 'factory-collection',
-};
-for (const [name, file] of Object.entries(docs)) {
-  const text = readFileSync(
-    new URL(`../docs/${file}.md`, import.meta.url),
-    'utf8',
-  )
-    .replace(/<!--[\s\S]*?-->\s*/g, '')
-    .replace(/(!?)\[([^\]]*)\]\((?!https?:)[^)]*\)/g, '$2');
-  page(`oxidal/${name}.md`, text);
-}
 console.log(
   `${voices.length} captures, ${inPresets.length} effects in ${presets.length} presets, ${effects.length} LV2 effects, ${Object.keys(docs).length} documents`,
 );

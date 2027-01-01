@@ -278,6 +278,9 @@ The worker counts active, priming and draining branches against the same limit a
 
 ## Preset list blocks
 
+`GET /api/v1/presets/rigs` answers with 20 presets. `limit` raises that to at
+most 500, and `after` continues behind the revision in `next`.
+
 Each entry of `GET /api/v1/presets/rigs` carries `blocks`: the preset's capture
 (`tone3000`) and effect (`lv2`, with its `plugin_uri`) blocks in signal order,
 each path of a split in turn before what follows the paths, with `bypassed` for

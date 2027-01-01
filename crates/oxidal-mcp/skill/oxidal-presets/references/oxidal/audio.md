@@ -122,6 +122,31 @@ active at a time.
 - Factory sounds and Even out are measured at the same level, so changing
   guitar changes only the trim. No preset needs measuring again.
 
+## Match original drive
+
+A capture distorts as much as the real gear did only when the signal into it is
+as strong as it was in the recording. Some NAM files store that level, in dBu.
+**Match original drive**, in a capture's block, changes the signal by your
+interface's level less the stored level. For a capture recorded at +16 dBu, an
+interface at +12 dBu gives −4 dB, so the amp plays cleaner.
+
+- It is off by default and saved with the preset. Turning it on or off restarts
+  audio briefly.
+- It is for a preset with one NAM capture. Several captures were balanced
+  against each other, and each would change by a different amount.
+- Many captures do not store the level. The switch then stays off and says so.
+  Oxidal never estimates it.
+- Enter your interface's level in **Settings → Audio → TONE3000 engine**, in
+  **Input calibration level**. Until then Oxidal assumes +12 dBu, so the match is
+  a guess. The level belongs to one position of the interface's gain knob.
+- A preset keeps the level it was saved with. After you change it in Settings,
+  the block offers the new one.
+- Your guitar's trim is added on top. A trim of 0 dB is closest to the recording.
+- An effect before the capture also changes how hard it is driven.
+
+Factory sounds and rigs built from captures leave this off. They are set for
+guitars trimmed with **Measure strum**.
+
 ## Test sound
 
 First setup plays two quiet notes, about one second in all, to prove that an
@@ -147,6 +172,11 @@ under any preset.
 | Looks           | Dark for the stage, black on white for daylight. Nothing animates on e-paper. |
 | Protect         | The tuner stays available.                                                    |
 
+- On a screen at least 1024 px wide the tuner opens Large. **Tuner size** also
+  offers Small, Medium and XL, kept in this browser. Every size shrinks to fit
+  the window. Phones, upright tablets and full screen have no size choice.
+- **Full screen** on a screen that wide makes the dial as large as the window
+  allows.
 - With nothing playing, the tuner opens the interface itself with the last
   audio settings. That session is always muted and ends when the tuner closes.
 - A device that has never played anything has no audio settings yet, and the
@@ -154,6 +184,14 @@ under any preset.
   settings its test sound found.
 - In tests the detector resolves synthetic string tones to within 0.2 cents.
   It has not been compared with a reference tuner on real instruments.
+
+## Mute
+
+Mute silences the outputs and leaves everything else running. It stays on when
+you load another preset or bank, and when Oxidal itself restarts: the outputs
+are silent from the first sample. It ends when you turn it off or when the
+device itself restarts, so a device without a screen is never silent for a
+reason nobody can see. The tuner's own mute ends with the tuner.
 
 ## Output protection
 
@@ -226,6 +264,7 @@ In **Library → Gapless Bank**, allow time for missing readings during a break.
 | **Even out bank**                           | Checks saved rigs without restarting audio.                                                                                             |
 | **Prepare & restart audio**                 | Checks planned rigs by default, including the playing rig if it belongs to the bank. A failed measurement stops preparation for review. |
 | Clear **Even out levels before restarting** | Skips the automatic check. Existing corrections still apply.                                                                            |
+| **Load now without evening out**            | Stops measuring, keeps the levels measured so far and loads the bank.                                                                   |
 
 ### How corrections work
 
@@ -256,6 +295,9 @@ If the boost limit prevents that lift, the device turns down other scenes from t
 - When a scene chosen on screen needs a lower level, the level drops first, so
   the change is never louder than either scene. A scene changed by footswitch
   gets its level one step later.
+- The level, the startup choice and the recovery copy are saved in the
+  background after the sound has changed, so a slow SD card cannot hold up the
+  next scene or preset.
 
 The phrase is a repeatable comparison. It is not a guarantee for every guitar,
 playing style or long effect tail. Mono measurement is tested with one-sided

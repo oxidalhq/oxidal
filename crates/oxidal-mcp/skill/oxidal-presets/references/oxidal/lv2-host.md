@@ -6,7 +6,7 @@
 # Linux LV2 host
 
 Oxidal hosts LV2 effects on Linux through Lilv. To add an effect, install a
-pack from **Settings → Effects**, then choose the effect when you build a
+pack from **Settings → LV2 & stems**, then choose the effect when you build a
 preset in **Library**.
 
 This is a deliberately limited host. It does not claim general LV2
@@ -105,7 +105,7 @@ the session's real sample rate, because some control ranges depend on it.
 
 ### Packs
 
-- **Settings → Effects** offers ten Debian packages. Each has at least one
+- **Settings → LV2 & stems** offers ten Debian packages. Each has at least one
   plugin that passed the audio check on ARM64.
 - `GET /api/v1/packs` lists them with installed version, size and usable
   count. `POST /api/v1/packs/{id}/install` and `/remove` accept only those IDs.
@@ -309,6 +309,9 @@ flowchart LR
 
 - Every scene in a preset sets the same controls, up to 32, so a value never
   depends on the previous scene.
+- A control changed while a scene plays joins that list, unsaved, with each
+  scene's own value. It uses the same ramps, and **Save** writes it to every
+  scene. A pedal move does not add a control to the list.
 - A scene control must be a scalar input on an LV2 block, with a value in
   range, on a plugin that reports no latency. Otherwise the rig is refused
   when it loads.
