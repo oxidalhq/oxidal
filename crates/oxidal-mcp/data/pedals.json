@@ -1,0 +1,118 @@
+{
+  "fuzz": {
+    "kind": "gain",
+    "place": "before the amp",
+    "latency": "none",
+    "tail": "none",
+    "input_level": "It clips, so a hotter guitar or a boost before it gives more fuzz and lifts hiss too.",
+    "stereo": "Each side is fuzzed on its own.",
+    "watch": "Most of Classic's drive is used up in the first few percent, and Classic is much louder than the clean signal. Full is about 14 dB quieter than Classic at the default drive.",
+    "first_controls": ["drive", "level", "tone"]
+  },
+  "wah": {
+    "kind": "filter",
+    "place": "before drive and the amp",
+    "latency": "none",
+    "tail": "none",
+    "input_level": "Touch compares each pick with the moment before, so input level matters little. After heavy distortion the picking is flattened and Touch moves less.",
+    "stereo": "Mono and stereo versions.",
+    "watch": "Vocal peaks higher than Classic. Even out the scenes after changing a wah sound.",
+    "first_controls": ["movement", "position", "depth"]
+  },
+  "filter": {
+    "kind": "tone",
+    "place": "after the cabinet",
+    "latency": "none",
+    "tail": "none",
+    "input_level": "Not affected by level.",
+    "stereo": "Both sides get the same cuts.",
+    "watch": "Resonance does nothing at 6 dB per octave. A low cut at 20 Hz and a high cut at 20 kHz are off.",
+    "first_controls": ["high_cut", "low_cut"]
+  },
+  "gate": {
+    "kind": "noise",
+    "place": "after a fuzz or drive, before delay and reverb",
+    "latency": "none",
+    "tail": "Cuts any tail that comes before it.",
+    "input_level": "The threshold is a fixed level at the gate's own place. Changing the drive before it means setting the threshold again.",
+    "stereo": "One detector: both sides open and close together.",
+    "watch": "It lowers noise only between notes, not under them. If note ends are cut off, lower threshold first, then lengthen hold or release.",
+    "first_controls": ["threshold", "depth", "release"]
+  },
+  "swell": {
+    "kind": "dynamics",
+    "place": "before the amp, or before delay",
+    "latency": "none",
+    "tail": "none",
+    "input_level": "Threshold is a fixed level, so a quiet guitar may not start a swell.",
+    "stereo": "Follows the louder side, and both sides fade together.",
+    "watch": "While a note rings, a new pick restarts the swell only if it jumps far enough for sensitivity. Raise sensitivity if picks are missed.",
+    "first_controls": ["time", "threshold", "sensitivity"]
+  },
+  "sustain": {
+    "kind": "dynamics",
+    "place": "before drive and the amp",
+    "latency": "none",
+    "tail": "Holds a note until it is muted or the next one is played.",
+    "input_level": "Drive sets the held level compared with the picked level. A pick must reach about -45 dBFS at the default sensitivity to be held.",
+    "stereo": "Listens to both sides together, keeps the dry sound in stereo and adds the same note to both.",
+    "watch": "It follows one note at a time. A chord is held as a snapshot and does not follow bends.",
+    "first_controls": ["drive", "mode", "level"]
+  },
+  "pitch": {
+    "kind": "pitch",
+    "place": "before the amp",
+    "latency": "Adds latency, which the plugin reports. Oxidal lines up parallel paths around it.",
+    "tail": "none",
+    "stereo": "input_mode chooses stereo, left or right.",
+    "watch": "A scene cannot change its controls, because it adds latency. Use one block for each setting and switch the blocks. Smooth chords keeps chords and low strings steady. See its guide page for what it does to pick delay.",
+    "first_controls": ["semitones", "mix", "window"]
+  },
+  "motion": {
+    "kind": "modulation",
+    "place": "phaser and vibe before the amp; chorus, rotary and tremolo after the cabinet",
+    "latency": "none",
+    "tail": "Almost none. High feedback rings briefly.",
+    "stereo": "The right side runs ahead of the left by stereo, 0 to 180 degrees. Stereo version only. Rotary adds the two sides together first.",
+    "watch": "Ring mode has no sync, and its rate is a tone from 20 Hz to 2 kHz.",
+    "first_controls": ["mode", "rate", "depth"]
+  },
+  "echo": {
+    "kind": "delay",
+    "place": "after the cabinet, before reverb",
+    "latency": "none",
+    "tail": "Mix turns down what is sent in, so repeats ring on when mix is lowered.",
+    "stereo": "Width 0 gives mono repeats. Ping moves side to side in the stereo version only.",
+    "watch": "Mix 50 is equal dry and repeats, and 100 has no dry sound. Feedback above 100 keeps going at a steady level.",
+    "first_controls": ["mix", "time", "feedback"]
+  },
+  "bloom": {
+    "kind": "reverb",
+    "place": "last",
+    "latency": "none",
+    "tail": "Mix turns down what is sent in, so the tail rings on in a dry scene.",
+    "stereo": "Mono and stereo versions.",
+    "watch": "Mix 100 has no dry sound. While a mode change to or from Plate, Spring or Nonlinear fades, two reverbs run at once.",
+    "first_controls": ["mix", "decay", "lowcut"]
+  },
+  "hold": {
+    "kind": "freeze",
+    "place": "before other effects with focus at 80, or last with focus at 0",
+    "latency": "none",
+    "tail": "Rings until hold is switched off, then fades over release.",
+    "input_level": "It keeps the level it heard when hold was switched on.",
+    "stereo": "Each side follows its own input.",
+    "watch": "It captures when hold switches on. A preset that opens with hold on holds silence until it is switched off and on again. Placed after a phaser or flanger, it freezes one moment of the sweep.",
+    "first_controls": ["hold", "level", "focus"]
+  },
+  "moment": {
+    "kind": "looper",
+    "place": "after the cabinet",
+    "latency": "none",
+    "tail": "A caught loop and its tail go on when mix is lowered.",
+    "input_level": "In Touch, the level sets when a slice is held.",
+    "stereo": "Width 0 keeps the incoming picture; higher adds movement.",
+    "watch": "With catch on, going back to an earlier scene plays the caught phrase again, if that scene keeps catch on. Mix 0 records silence, so keep some mix in the scene where the player catches.",
+    "first_controls": ["loopmode", "length", "mix"]
+  }
+}

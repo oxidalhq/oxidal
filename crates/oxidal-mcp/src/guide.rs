@@ -183,9 +183,55 @@ pub static EFFECTS: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../data/effects.json")).unwrap_or_default()
 });
 
+/// The short name of one of Oxidal's own effects, such as `echo`.
+pub fn own(uri: &str) -> Option<&str> {
+    uri.strip_prefix("urn:oxidal:plugin:")?.split('#').next()
+}
+
+/// Where each of Oxidal's own effects belongs and how it behaves, by its short
+/// name. Taken from the pages in docs/ and checked against the plugin files.
+pub static PEDALS: LazyLock<Value> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../data/pedals.json")).unwrap_or_default());
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pedal_facts_match_the_plugin_files() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let pedals = PEDALS.as_object().unwrap();
+        for (name, facts) in pedals {
+            let file = [
+                format!("crates/oxidal-{name}/lv2/{name}.ttl"),
+                format!("native/{name}/{name}.ttl"),
+            ]
+            .iter()
+            .find_map(|path| std::fs::read_to_string(root.join(path)).ok())
+            .unwrap_or_else(|| panic!("{name} has no plugin file"));
+            assert!(file.contains(&format!("urn:oxidal:plugin:{name}#stereo")));
+            for key in ["kind", "place", "latency", "tail", "stereo", "watch"] {
+                assert!(
+                    facts[key].as_str().is_some_and(|v| !v.is_empty()),
+                    "{name} {key}"
+                );
+            }
+            let reports = file.contains("lv2:latency") || file.contains("reportsLatency");
+            assert_eq!(facts["latency"] != "none", reports, "{name} latency");
+            for control in facts["first_controls"].as_array().unwrap() {
+                let symbol = format!("lv2:symbol \"{}\"", control.as_str().unwrap());
+                assert!(file.contains(&symbol), "{name} {symbol}");
+            }
+        }
+        // Every effect with a page of its own has facts.
+        for (page, _, _) in PAGES {
+            let Some(name) = page.strip_prefix("oxidal/") else {
+                continue;
+            };
+            if root.join(format!("docs/native-{name}.md")).exists() {
+                assert!(pedals.contains_key(name), "{name} has no facts");
+            }
+        }
+    }
     #[test]
     fn every_topic_opens_and_long_ones_can_be_searched() {
         for (name, _, _) in PAGES {

@@ -829,7 +829,14 @@ impl Tools {
                     if !choices.is_empty() { entry["choices"] = json!(choices); }
                     entry
                 }).collect();
-                json!({"effect": p["uri"], "name": p["name"], "type": p["category"], "maker": p["author"], "about": short(text(p, "comment"), 200), "in_oxidal_presets": guide::EFFECTS[text(p, "uri")], "controls": controls})
+                let own = guide::own(text(p, "uri"));
+                // Oxidal's own descriptions say how to set the effect, so they stay whole.
+                let about = short(text(p, "comment"), if own.is_some() { 900 } else { 200 });
+                let mut entry = json!({"effect": p["uri"], "name": p["name"], "type": p["category"], "maker": p["author"], "about": about, "in_oxidal_presets": guide::EFFECTS[text(p, "uri")], "controls": controls});
+                if let Some(facts) = own.and_then(|name| guide::PEDALS.get(name)) {
+                    entry["facts"] = facts.clone();
+                }
+                entry
             }).collect::<Vec<_>>()}),
             );
         }
@@ -2197,7 +2204,7 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "find_gear",
         access: Access::Look,
-        about: "Lists amps, cabinets, pedals and effects that are on the device. Captures are fixed snapshots of real gear at one setting. Effects have knobs that scenes can change. If something is missing, tell the player what to look for; nothing is downloaded. recorded_at_dbu is the input level a capture's file stores, or unknown; never estimate it.",
+        about: "Lists amps, cabinets, pedals and effects that are on the device. Captures are fixed snapshots of real gear at one setting. Effects have knobs that scenes can change. Oxidal's own effects come with facts: where each belongs, latency, tails, stereo, what to watch for and the controls to try first. If something is missing, tell the player what to look for; nothing is downloaded. recorded_at_dbu is the input level a capture's file stores, or unknown; never estimate it.",
         input: r##"{"type":"object","properties":{"kind":{"type":"string","enum":["amp","amp-cab","pedal","cab","space","effect"],"description":"amp needs a cab after it. amp-cab includes its cab."},"query":{"type":"string"},"limit":{"type":"integer"},"controls":{"type":"boolean","description":"false leaves out the knobs of effects, for a shorter list"}}}"##,
     },
     Tool {
