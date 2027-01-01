@@ -76,18 +76,6 @@ jobs:
     uses: ./.github/workflows/check.yml
     with:
       tag: ${{ needs.version.outputs.tag }}
-  # It reports faults, but nothing waits for it. Nobody installs Oxidal on a
-  # Mac, and GitHub sometimes has no Mac free for hours.
-  mac:
-    name: Mac
-    needs: version
-    concurrency:
-      group: ci-mac-${{ github.event_name }}-${{ github.ref }}
-      cancel-in-progress: true
-    uses: ./.github/workflows/check.yml
-    with:
-      tag: ${{ needs.version.outputs.tag }}
-      os: '["macos-15"]'
   browser:
     name: Browser
     needs: version
@@ -127,7 +115,7 @@ jobs:
     with:
       tag: ${{ needs.version.outputs.tag }}
   # The one result that decides a release, and the one check a branch rule needs.
-  # The Mac and weekly layout checks are left out on purpose.
+  # The weekly layout checks are left out on purpose.
   result:
     name: All checks
     needs: [version, check, browser, native, platform]
