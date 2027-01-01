@@ -1395,14 +1395,25 @@ impl Tools {
         let running = state["progress"]["running"] == true;
         let scenes = measured(&state);
         // A run for an earlier version of the same preset can end first.
+        let stuck = state["progress"]["error"]
+            .as_str()
+            .filter(|_| !running && scenes.is_empty());
         let finished = !running
+            && stuck.is_none()
             && (scenes.len() >= names.len() || !list(&state["progress"], "failed").is_empty());
+        let next = match stuck {
+            Some(why) => format!(
+                "Oxidal cannot measure this preset now: {why}. Tell the player. Calling check_preset again does not help until that is solved."
+            ),
+            None if finished => String::new(),
+            None => "Still measuring. Call check_preset again now. It waits by itself, so do not sleep first.".into(),
+        };
         let nodes = list(&manifest["oxidal"]["graph"], "nodes");
         let count = |kind: &str| nodes.iter().filter(|n| text(n, "kind") == kind).count();
         Ok(json!({
             "name": manifest["name"],
             "finished": finished,
-            "next": if !finished { "Still measuring. Call check_preset again now. It waits by itself, so do not sleep first." } else { "" },
+            "next": next,
             "scenes": scenes,
             "failed": state["progress"]["failed"],
             "error": state["progress"]["error"],
@@ -2678,6 +2689,33 @@ mod checkpoint_tests {
             }
             assert_eq!(seen["bank"]["presets"].is_array(), listed);
         }
+    }
+
+    #[test]
+    fn a_measurement_that_cannot_start_is_not_still_running() {
+        let setup = |progress: Value| Setup {
+            direct: Some(Arc::new(move |_, path, _| {
+                Ok(match path {
+                    "/api/v1/calibration" => (
+                        200,
+                        json!({"progress": progress, "entries": {}}).to_string(),
+                    ),
+                    _ => (200, json!({"manifest": {"name": "Verse"}}).to_string()),
+                })
+            })),
+            ..Setup::default()
+        };
+        let next = |progress| {
+            Tools::new(Access::Create, setup(progress))
+                .check_preset(&json!({"revision": "a".repeat(64)}))
+                .unwrap()
+        };
+        let stuck = next(
+            json!({"running": false, "failed": [], "error": "Choose the input, output and buffer in Settings → Audio first"}),
+        );
+        assert_eq!(stuck["finished"], false);
+        let said = text(&stuck, "next");
+        assert!(said.contains("Choose the input") && !said.contains("Still measuring"));
     }
 
     #[test]
