@@ -134,4 +134,4 @@ Put Hold or a long Cloud reverb in its own path, silent in most scenes. Blend it
 | Add a scene                | `{"op":"add","path":"/scenes/-","value":{"name":"Outro","mix":{"clean":1}}}`        |
 | Reorder scenes             | `{"op":"move","from":"/scenes/3","path":"/scenes/1"}`                               |
 
-Read the recipe with `read_preset` first, so the positions are right. `add` on an existing knob replaces it. If a scene has no `set` yet, add the whole `set`. Editing an older revision goes back to it.
+Read the recipe with `read_preset` first, so the positions are right. `add` on an existing knob replaces it. If a scene has no `set` yet, add the whole `set`. Send the newest revision: a change to an older one is refused, because it would drop what was saved since. To go back to an older version, call `edit_preset` with it and no changes.

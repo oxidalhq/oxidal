@@ -913,15 +913,28 @@ impl Tools {
         let revision = revision(args)?;
         let saved = self.device()?.get(&format!("presets/rigs/{revision}"))?;
         let manifest = &saved["manifest"];
-        let (mut recipe, lost) = self.open_recipe(&revision, manifest)?;
         let mine = edit::is_mine(manifest);
+        // Changes to an older version would silently drop what was saved since,
+        // also by the player. Without changes, it goes back to that version.
+        let changes = list(args, "changes");
+        let goes_back = changes.is_empty() && args["name"].is_null();
+        let newest = match mine && args["as_copy"] != true {
+            true if goes_back => self.current(text(manifest, "id"))?,
+            true => {
+                self.still_newest(&revision, manifest)?;
+                None
+            }
+            false => None,
+        }
+        .unwrap_or_else(|| revision.clone());
+        let (mut recipe, lost) = self.open_recipe(&revision, manifest)?;
         let shown = self.shown_name(&revision, manifest)?;
         // Saving over a preset must not lose a setting of the player's.
         let in_place = mine && lost.is_empty() && args["as_copy"] != true;
         recipe["name"] = json!(edit::name_for(&shown, in_place));
-        edit::patch(&mut recipe, list(args, "changes"))?;
+        edit::patch(&mut recipe, changes)?;
         if in_place {
-            recipe["replaces"] = json!(revision);
+            recipe["replaces"] = json!(newest);
         } else {
             self.without_ids(&mut recipe);
         }
@@ -958,8 +971,19 @@ impl Tools {
         } else {
             "A new copy in Mine. The original is unchanged."
         });
-        result["before"] = json!(revision);
+        result["before"] = json!(if in_place { newest } else { revision });
         Ok(result)
+    }
+    /// Another program or the player can save a preset while an assistant still
+    /// works from the version it read.
+    fn still_newest(&mut self, revision: &str, manifest: &Value) -> Result<(), String> {
+        match self.current(text(manifest, "id"))? {
+            Some(newest) if newest != revision => Err(format!(
+                "{} was saved again after the version you gave, so nothing was changed. Read the newest one, {newest}, with read_preset and make the change there. To go back to the older version instead, call edit_preset with it and with no changes.",
+                text(manifest, "name")
+            )),
+            _ => Ok(()),
+        }
     }
     /// The name in the Library. A rename there leaves the preset's file as it was.
     fn shown_name(&mut self, revision: &str, manifest: &Value) -> Result<String, String> {
@@ -1172,9 +1196,8 @@ impl Tools {
         let old = match recipe["replaces"].as_str() {
             Some(old) => {
                 let manifest = self.own_preset(old)?;
-                // An older version was given: carry on from the newest one.
-                let now = self.current(text(&manifest, "id"))?;
-                Some((now.unwrap_or_else(|| old.to_owned()), manifest))
+                self.still_newest(old, &manifest)?;
+                Some((old.to_owned(), manifest))
             }
             None => None,
         };
@@ -2654,6 +2677,47 @@ mod checkpoint_tests {
                 assert!(seen["bank"].is_null());
             }
             assert_eq!(seen["bank"]["presets"].is_array(), listed);
+        }
+    }
+
+    #[test]
+    fn a_change_to_an_outdated_version_is_refused_and_names_the_newest() {
+        let (old, new) = ("a".repeat(64), "b".repeat(64));
+        let (is_old, rows) = (format!("/api/v1/presets/rigs/{old}"), new.clone());
+        let mut tools = Tools::new(
+            Access::Create,
+            Setup {
+                direct: Some(Arc::new(move |method, path, _| {
+                    assert_eq!(method, "GET", "nothing may be saved: {path}");
+                    let manifest = json!({"id": "one", "name": "Verse", "extensions": {"urn:oxidal:authoring": {"origin": "mine"}}});
+                    Ok(match path {
+                        "/api/v1/presets/rigs" => (
+                            200,
+                            json!({"presets": [{"id": "one", "revision": rows}]}).to_string(),
+                        ),
+                        path if path == is_old => (200, json!({"manifest": manifest}).to_string()),
+                        _ => (404, json!({"error": "not reached"}).to_string()),
+                    })
+                })),
+                ..Setup::default()
+            },
+        );
+        let louder = json!([{"op": "add", "path": "/scenes/0/level_db", "value": 1}]);
+        for args in [
+            json!({"revision": old, "changes": louder}),
+            json!({"revision": old, "changes": louder, "only_check": true}),
+            json!({"revision": old, "changes": [], "name": "Chorus"}),
+        ] {
+            let why = tools.edit_preset(&args).unwrap_err();
+            assert!(why.contains("saved again") && why.contains(&new), "{why}");
+        }
+        // Going back and making a copy are still possible, so they get further.
+        for args in [
+            json!({"revision": old, "changes": []}),
+            json!({"revision": old, "changes": louder, "as_copy": true}),
+        ] {
+            let why = tools.edit_preset(&args).unwrap_err();
+            assert!(!why.contains("saved again"), "{why}");
         }
     }
 
