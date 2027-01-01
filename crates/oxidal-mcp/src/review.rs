@@ -19,8 +19,9 @@ struct Path {
     /// Oxidal's delays and reverbs before any amp.
     unamped: BTreeSet<String>,
     reverbs: BTreeSet<String>,
-    /// Gates and blocks that distort, which Hum cannot work after.
+    /// Blocks that remove or change the hum, so Hum cannot work well after them.
     before_hum: BTreeSet<String>,
+    compressors: BTreeSet<String>,
     amp: bool,
 }
 
@@ -62,6 +63,7 @@ impl Review<'_> {
             out.unamped.extend(path.unamped);
             out.reverbs.extend(path.reverbs);
             out.before_hum.extend(path.before_hum);
+            out.compressors.extend(path.compressors);
             out.amp |= path.amp;
         }
         out
@@ -94,6 +96,9 @@ impl Review<'_> {
             self.loud.insert(capture.name.clone());
         }
         if !["amp", "amp-cab", "full-rig"].contains(&capture.gear.as_str()) {
+            if capture.gear == "pedal" {
+                path.before_hum.insert(capture.name.clone());
+            }
             return;
         }
         path.amp = true;
@@ -120,6 +125,13 @@ impl Review<'_> {
                         format!("Move {label} before {tail}."),
                     );
                 }
+                for first in path.compressors.clone() {
+                    self.say(
+                        &[label, &first],
+                        "The gate comes after a compressor, which brings up noise and quiet notes alike, so the gate has less room between them.",
+                        format!("Move {label} before {first}."),
+                    );
+                }
             }
             "compressor" => {
                 for tail in path.ringing.clone() {
@@ -137,7 +149,7 @@ impl Review<'_> {
                 for first in path.before_hum.clone() {
                     self.say(
                         &[label, &first],
-                        "Hum comes after a gate or a block that distorts. After a gate it forgets the hum, and distortion mixes hum with the notes.",
+                        "Hum works best on the steady hum of the guitar itself. After a gate it forgets the hum, and drive, compression, an amp or repeats change the hum.",
                         format!("Move {label} to the start of the chain."),
                     );
                 }
@@ -152,8 +164,12 @@ impl Review<'_> {
             }
             _ => {}
         }
-        if ["gate", "fuzz", "overdrive"].contains(&name) {
+        let changes_hum = ["gate", "fuzz", "overdrive", "compressor", "motion"];
+        if changes_hum.contains(&name) || edit::RINGING.contains(&name) {
             path.before_hum.insert(label.to_owned());
+        }
+        if name == "compressor" {
+            path.compressors.insert(label.to_owned());
         }
         if edit::RINGING.contains(&name) {
             path.ringing.insert(label.to_owned());
@@ -410,13 +426,31 @@ mod tests {
         );
     }
     #[test]
+    fn a_gate_belongs_before_a_compressor() {
+        let rig = |chain: Value| json!({"after": chain, "scenes": [{"name": "A"}]});
+        let wrong = found(&rig(json!([fx("compressor"), fx("gate"), {"gear": CLEAN}])));
+        assert!(
+            wrong.len() == 1 && wrong[0].contains("less room"),
+            "{wrong:?}"
+        );
+        let right = rig(json!([fx("gate"), fx("compressor"), {"gear": CLEAN}]));
+        assert!(found(&right).is_empty(), "{:?}", found(&right));
+    }
+    #[test]
     fn hum_belongs_before_gates_and_distortion() {
         let rig = |chain: Value| json!({"after": chain, "scenes": [{"name": "A"}]});
         let good = rig(
             json!([fx("hum"), fx("gate"), fx("compressor"), fx("overdrive"), {"gear": CLEAN}, fx("echo")]),
         );
         assert!(found(&good).is_empty(), "{:?}", found(&good));
-        for first in [fx("gate"), fx("overdrive"), json!({"gear": CLEAN})] {
+        for first in [
+            fx("gate"),
+            fx("overdrive"),
+            fx("compressor"),
+            fx("echo"),
+            json!({"gear": "1:1"}),
+            json!({"gear": CLEAN}),
+        ] {
             let all = found(&rig(json!([first, fx("hum")])));
             assert!(
                 all.len() == 1 && all[0].contains("forgets the hum"),
