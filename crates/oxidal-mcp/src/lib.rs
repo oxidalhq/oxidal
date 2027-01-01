@@ -18,6 +18,7 @@ mod notes;
 mod options;
 mod practice;
 mod recipe;
+mod review;
 mod send_song;
 mod session;
 mod session_media;

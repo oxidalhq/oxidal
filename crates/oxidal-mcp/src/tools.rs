@@ -734,9 +734,10 @@ impl Tools {
             let name = self.shown_name(&revision, &saved["manifest"])?;
             recipe["name"] = json!(name);
             let chain = recipe::sketch(&recipe, &self.shelf(String::new()));
+            let review = crate::review::review(&recipe, &self.shelf(String::new()));
             let player_notes = notes::read(self.device()?, &revision, &saved["manifest"]);
             return Ok(
-                json!({"name": name, "chain": chain, "recipe": recipe, "notes": notes, "player_notes": player_notes}),
+                json!({"name": name, "chain": chain, "recipe": recipe, "notes": notes, "review": review, "player_notes": player_notes}),
             );
         }
         let name = self.shown_name(&revision, &saved["manifest"])?;
@@ -1204,6 +1205,7 @@ impl Tools {
         let (mut request, lifts, mut notes) = recipe::build(recipe, &shelf, &id)?;
         notes.extend(said);
         let chain = recipe::sketch(recipe, &shelf);
+        let review = crate::review::review(recipe, &shelf);
         // An edit does not turn the player's own preset into a program's.
         if old.as_ref().is_none_or(|(_, m)| recipe::is_built(m)) {
             let mut new: Value = serde_json::from_str(text(&request, "manifest_json"))
@@ -1217,7 +1219,9 @@ impl Tools {
             request["source"] = json!({"kind": "rig", "id": from});
         }
         if only_check {
-            return Ok(json!({"valid": true, "saved": false, "chain": chain, "notes": notes}));
+            return Ok(
+                json!({"valid": true, "saved": false, "chain": chain, "notes": notes, "review": review}),
+            );
         }
         let device = self.device()?;
         // Paths that a scene does not play can sleep, which saves processing.
@@ -1265,7 +1269,7 @@ impl Tools {
             }
         }
         Ok(
-            json!({"saved": true, "revision": revision, "name": saved["manifest"]["name"], "chain": chain, "notes": notes,
+            json!({"saved": true, "revision": revision, "name": saved["manifest"]["name"], "chain": chain, "notes": notes, "review": review,
             "next": "Use check_preset. Measuring also makes the scenes equally loud, apart from their level_db."}),
         )
     }
@@ -2199,7 +2203,7 @@ pub const LIST: &[Tool] = &[
         name: "read_preset",
         access: Access::Look,
         input: r##"{"type":"object","properties":{"revision":{"type":"string","description":"The preset's 64 character revision"},"raw":{"type":"boolean","description":"The stored wiring instead of the recipe"}},"required":["revision"]}"##,
-        about: "Opens one preset as a recipe, with a one-line drawing of its chain: every block, path, setting and scene. The recipe can be changed with edit_preset or sent to build_preset. Send raw for the stored wiring. Read a good preset before building something similar.",
+        about: "Opens one preset as a recipe, with a one-line drawing of its chain: every block, path, setting and scene. The recipe can be changed with edit_preset or sent to build_preset. Send raw for the stored wiring. Read a good preset before building something similar. review lists what is worth a second look in the layout and settings, such as a gate after a reverb or two scenes that are the same, with one thing to try. An empty list is not praise: only listening tells how it sounds.",
     },
     Tool {
         name: "find_gear",
@@ -2210,7 +2214,7 @@ pub const LIST: &[Tool] = &[
     Tool {
         name: "build_preset",
         access: Access::Create,
-        about: "Saves a new preset from a recipe. It never changes an existing preset, and changes what is playing only with play. The name is kept exactly as you send it. Sound goes through before, then the paths side by side, then after. Each scene says how loud each path is, so a scene can use one path or blend several. Put drives in paths and a shared amp, its cab, delay and reverb in after. To change amp between scenes, put each amp and its cab in its own path. Use the title that the player asks for. Without one, name the preset for its sound, not for a player or band.",
+        about: "Saves a new preset from a recipe. It never changes an existing preset, and changes what is playing only with play. The name is kept exactly as you send it. Sound goes through before, then the paths side by side, then after. Each scene says how loud each path is, so a scene can use one path or blend several. Put drives in paths and a shared amp, its cab, delay and reverb in after. To change amp between scenes, put each amp and its cab in its own path. The answer's review lists what is worth a second look; fix it, or say why it is meant. Use the title that the player asks for. Without one, name the preset for its sound, not for a player or band.",
         input: r##"{"type":"object","required":["recipe"],"properties":{"play":{"type":"boolean","description":"Also make it the current preset in the Rig view, on the same scene as before. Only when the player asked to hear it."},"discard_unsaved":{"type":"boolean","description":"With play: only after the player agreed to lose unsaved live changes"},"only_check":{"type":"boolean","description":"Check the recipe without saving"},"recipe":{"type":"object","required":["name","scenes"],"properties":{
 "name":{"type":"string"},"why":{"type":"string","description":"One or two sentences on the choices, shown to the player"},"genres":{"type":"array","items":{"type":"string"}},
 "before":{"type":"array","items":{"$ref":"#/$defs/block"}},"paths":{"type":"object","description":"Path name to its blocks in order, or to {blocks, level, pan}. An empty list is a dry path. Leave out paths for one straight chain.","additionalProperties":true},"after":{"type":"array","items":{"$ref":"#/$defs/block"}},

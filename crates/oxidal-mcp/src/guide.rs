@@ -19,6 +19,7 @@ pages! {
     "live": "Playing live: what makes a gap, the bank, set check, soundcheck and Protect",
     "compare": "Sessions and undo, blind comparison, repairs, photos and practice",
     "listening": "How to read what the listen tool reports, turn words into measurements, and match a song's guitar",
+    "assess": "How to judge a whole rig: order of checks, level, noise and gates, stereo, tails, parallel paths and cost",
     "nam": "NAM and impulse response files: format, Lite and Full, levels, gate, tone stack and every setting",
     "captures": "Amps, pedals and cabinets chosen for Oxidal's presets, with character, gain and IDs",
     "effects": "Oxidal's own effects: when to use each, modes and starting settings",

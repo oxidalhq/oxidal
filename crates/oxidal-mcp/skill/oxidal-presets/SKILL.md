@@ -196,6 +196,7 @@ The `guide` tool serves the same pages over MCP. Search the long ones, do not re
 | [compare](references/compare.md)             | Sessions and undo, blind comparison, repairs, photos and practice                |
 | [listening](references/listening.md)         | What the numbers mean and how to match a sound                                   |
 | [chains](references/chains.md)               | Recipes from a pedalboard to wet/dry/wet, scene changes, editing step by step    |
+| [assess](references/assess.md)               | Judging a whole rig: what to check first, noise, stereo, tails and cost          |
 | [nam](references/nam.md)                     | The NAM format, Lite and Full, gain, gate, tone stack and other settings         |
 | [captures](references/captures.md)           | Every amp, pedal and cabinet in Oxidal's presets, with character and ID          |
 | [effects](references/effects.md)             | Oxidal's own effects and starting settings                                       |
