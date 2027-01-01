@@ -48,5 +48,5 @@ export const tunerSizeClasses = {
   fullScreen:
     'top-0! left-0 h-dvh max-h-none! w-screen max-w-none translate-none rounded-none border-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]',
   fullScreenNight:
-    'bg-[var(--tuner-surface)] text-foreground [--background:var(--tuner-surface)] [--card:var(--tuner-surface)] [--foreground:var(--tuner-foreground)] [--input:var(--tuner-amber)] [--muted-foreground:var(--tuner-foreground)] [--muted:var(--tuner-surface)] [--raised:var(--tuner-surface)]',
+    'bg-[var(--tuner-surface)] text-foreground [--background:var(--tuner-surface)] [--card:var(--tuner-surface)] [--card-foreground:var(--tuner-foreground)] [--foreground:var(--tuner-foreground)] [--input:var(--tuner-amber)] [--muted-foreground:var(--tuner-foreground)] [--muted:var(--tuner-surface)] [--raised:var(--tuner-surface)]',
 };
