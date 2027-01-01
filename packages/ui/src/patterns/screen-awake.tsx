@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { ArrowsIn, ArrowsOut, Sun, WarningCircle } from '@phosphor-icons/react';
+import { ArrowsIn, ArrowsOut, Moon, Sun } from '@phosphor-icons/react';
 import { useContext, useId } from 'react';
 
 import { Button } from '../components/ui/button';
@@ -13,6 +13,7 @@ import {
   SheetHeader,
   SheetTrigger,
 } from '../components/ui/sheet';
+import { cn } from '../lib/cn';
 import { FullscreenContext } from '../lib/fullscreen';
 import {
   type ScreenAwake,
@@ -115,14 +116,27 @@ export function ScreenAwakeButton() {
           size="icon"
           // A very narrow capsule needs this room for the preset name.
           // Settings has the same choices.
-          className="shrink-0 max-[400px]:in-data-[slot=floating-capsule]:hidden"
-          aria-label="Keep screen awake"
+          className={cn(
+            'shrink-0 max-[400px]:in-data-[slot=floating-capsule]:hidden',
+            warning && 'sm:in-[.gig-study]:w-auto sm:in-[.gig-study]:px-2',
+          )}
+          // A name holds the words on the button, for people who speak them.
+          aria-label={
+            warning
+              ? 'Keep screen awake: Screen may sleep'
+              : 'Keep screen awake'
+          }
           aria-description={hint}
           title={hint}
           data-wake={status}
         >
           {warning ? (
-            <WarningCircle aria-hidden />
+            <>
+              <Moon aria-hidden />
+              <span className="hidden sm:in-[.gig-study]:inline">
+                Screen may sleep
+              </span>
+            </>
           ) : (
             <Sun
               aria-hidden

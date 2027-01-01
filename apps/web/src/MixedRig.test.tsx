@@ -2092,6 +2092,7 @@ it('turns a knob in the playing scene, or in every scene when asked', async () =
         value: 0,
         display: '0',
         toggle: false,
+        per_scene: true,
       },
     ],
   );

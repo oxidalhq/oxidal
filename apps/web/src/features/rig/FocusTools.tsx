@@ -103,7 +103,7 @@ const groups = [
     'Rig and device',
     [
       ['guitars', 'Guitars', Guitar, 'Profiles and Even Out'],
-      ['levels', 'Soundcheck', ChartLine, 'Levels and diagnostics'],
+      ['levels', 'Levels', ChartLine, 'Soundcheck and readings'],
       ['audio', 'Audio settings', Headphones, 'Interface and buffer'],
       ['nam', 'NAM engine', Waveform, 'Defaults'],
       ['effects', 'Installed effects', Plugs, 'LV2 plugins'],

@@ -34,6 +34,15 @@ it('shows confirmed processing settings and period time, including mixed rigs', 
     )[0]?.value,
   ).toBe('Full · Mixed');
 });
+it('names a capture without size details in the tip, not in the reading', () => {
+  const plain = { settings: instance(0).settings.slice(1) };
+  const [figure] = processingFigures(
+    { running: true, stream, instances: [instance(1), plain], expected: 2 },
+    vi.fn(),
+  );
+  expect(figure?.value).toBe('Full · 2×');
+  expect(figure?.title).toContain('1 Full, 1 without size details');
+});
 it('distinguishes missing readings, effects only and stopped audio', () => {
   const readings = { running: true, stream };
   expect(

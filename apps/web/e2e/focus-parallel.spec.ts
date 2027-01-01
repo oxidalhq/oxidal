@@ -832,7 +832,7 @@ async function exerciseParallelRig(
     await page.keyboard.press('Escape');
     await expect(button('Unpin Echo A')).toBeVisible();
     await button('Tools').click();
-    await tools.getByRole('button', { name: 'Soundcheck' }).click();
+    await tools.getByRole('button', { name: 'Levels' }).click();
     await expect(
       page.getByRole('region', { name: 'Levels', exact: true }),
     ).toBeVisible({ timeout: 20000 });

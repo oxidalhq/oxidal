@@ -952,6 +952,7 @@ export function ChainCanvas({
   };
   // Zoomed out, the bar shrinks less than its block, so it stays pressable.
   const actionScale = Math.min(1.5, Math.max(1, 1 / view.s));
+  const plusScale = Math.min(1.4, actionScale);
   const startMove = (e: ReactPointerEvent, n: GraphNode) => {
     if (
       disabled ||
@@ -1393,6 +1394,8 @@ export function ChainCanvas({
             width: lay.w,
             height: lay.h,
             transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})`,
+            // Small labels undo some of the zoom, so a finger can read them.
+            ['--label-scale' as string]: actionScale,
             ['--canvas-scale' as string]: view.s,
           }}
         >
@@ -1493,7 +1496,8 @@ export function ChainCanvas({
                   data-slot="chain-plus"
                   data-pulse={target || undefined}
                   className="absolute z-10"
-                  style={{ left: x, top: y }}
+                  // Zoomed out, it shrinks less than the blocks, for a finger.
+                  style={{ left: x, top: y, scale: freePan ? plusScale : 1 }}
                 >
                   {(onInsert || onBranch || onPlus) &&
                     (plusAllowed?.([a, b]) ?? true) && (

@@ -73,7 +73,8 @@ export function processingFigures(
       rates.add('Unknown');
       unavailable += missing;
     }
-    if (unavailable && sizes.size) sizes.add('Unknown');
+    // A capture without size details is named in the tip, not shown as Unknown.
+    if (missing && sizes.size) sizes.add('Unknown');
     const rate = uniform(rates);
     const size = uniform(sizes);
     const summary = [size, rate].filter(Boolean);

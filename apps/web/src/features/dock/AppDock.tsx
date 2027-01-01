@@ -238,6 +238,8 @@ export function AppDock({
     focus && ['sheet', 'setlist', 'library'].includes(id) ? 'left' : 'right';
   const open = (id: DockToolId, side?: 'left' | 'right') => {
     if (!offered(id)) return;
+    // A phone has room for the whole tuner, so it starts listening at once.
+    if (phone && id === 'tuner') return requestTuner();
     setTab(id);
     // A phone shows it in the sheet; the layout keeps it for a wider screen.
     onLayout(

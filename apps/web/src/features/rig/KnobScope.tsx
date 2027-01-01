@@ -40,6 +40,8 @@ export function KnobScope({
         sceneName={sceneName}
         sceneColour={at >= 0 ? sceneColour(at) : undefined}
         presetName="All scenes"
+        // With no knob of its own, a scene can only switch the block.
+        what={knobs.some((k) => k.own) ? undefined : 'On or off'}
         sceneAbout={
           capture
             ? `${sceneName} keeps its own gains, mix and block on or off. The model, its size, EQ and tone settings change every scene.`

@@ -707,7 +707,7 @@ export function SoundCheck({
                   readings: [
                     {
                       id: 'dsp',
-                      label: 'DSP p95 / deadline',
+                      label: 'Time used per audio block',
                       value:
                         processing.p95 != null
                           ? `${processing.p95.toFixed(0)}%`
@@ -919,7 +919,7 @@ function MeterTile({
   return (
     <Card className="min-w-0 gap-2 p-3" data-state={state}>
       <Eyebrow>{label}</Eyebrow>
-      <Readout size="md" className="break-words">
+      <Readout size="md" className="min-w-0 wrap-anywhere">
         {value}
       </Readout>
       {level != null && (
@@ -930,6 +930,8 @@ function MeterTile({
           min={0}
           max={1}
           value={Math.min(1, Math.max(0, level))}
+          // Fuller is worse here, so a warning turns the bar amber.
+          {...(state === 'warn' && { low: 0.01, high: 1, optimum: 0 })}
         />
       )}
       <Caption>

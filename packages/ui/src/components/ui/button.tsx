@@ -21,7 +21,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          'border-primary bg-primary text-primary-foreground hover:bg-primary/90',
+          // A chosen option is ink, as in Toggle; red is for the main action.
+          'border-primary bg-primary text-primary-foreground hover:bg-primary/90 aria-[pressed=true]:border-foreground aria-[pressed=true]:bg-foreground aria-[pressed=true]:text-background aria-[pressed=true]:hover:bg-foreground/90',
         outline:
           'border-input bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground',
         secondary:

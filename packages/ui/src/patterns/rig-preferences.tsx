@@ -98,12 +98,12 @@ export function RigPreferences({ resource, children }: PreferencesProps) {
         >
           {resource.timing && (
             <p className={resource.timing.over ? 'text-brand' : ''}>
-              DSP p95 / deadline · {resource.timing.text}
-              {resource.timing.over ? ' · Over budget' : ''}
+              Time used per audio block · {resource.timing.text}
+              {resource.timing.over ? ' · Too much for this buffer' : ''}
             </p>
           )}
           {resource.presetXruns != null && (
-            <p>Xruns since observing this preset · {resource.presetXruns}</p>
+            <p>Dropouts since this preset started · {resource.presetXruns}</p>
           )}
           {resource.offset != null && (
             <p>

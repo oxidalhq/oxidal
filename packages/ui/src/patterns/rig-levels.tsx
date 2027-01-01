@@ -79,7 +79,7 @@ export function EvenOutPresetPanel({
       </Button>
       <p className="text-xs text-muted-foreground">
         {preset
-          ? `Measures saved version ${preset.id.slice(0, 10)}${preset.kind === 'rig' ? ' and all its scenes' : ''}. Save first to include live edits. The output level can change when measurement finishes.`
+          ? `Measures this preset as last saved${preset.kind === 'rig' ? ', with all its scenes' : ''}. Save first to include live edits. The output level can change when measurement finishes.`
           : 'Save and play the preset first.'}
       </p>
       {job && (

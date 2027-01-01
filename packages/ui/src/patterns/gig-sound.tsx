@@ -123,7 +123,8 @@ export function GigSound({
             {level}
             <Button
               variant={muted ? 'default' : 'outline'}
-              className="h-16 text-lg [&_svg]:size-6"
+              // Muted is a warning, so it stays red.
+              className="h-16 text-lg aria-[pressed=true]:border-primary aria-[pressed=true]:bg-primary aria-[pressed=true]:text-primary-foreground [&_svg]:size-6"
               aria-pressed={muted}
               disabled={busy || offline}
               onClick={() => onMute(!muted)}

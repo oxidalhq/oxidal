@@ -83,8 +83,27 @@ export function PathLevelsDialog({ rig, vm }: RigViewProps) {
               }
             }
             return null;
-          })(fullRoute);
-          if (!split) return null;
+            // Some presets are drawn from their graph and have no editable route.
+          })(fullRoute ?? vm.canvasRoute);
+          const live =
+            !!split &&
+            !!state.control?.controls.some(
+              (c) =>
+                c.target.kind === 'merge' &&
+                c.target.node.startsWith(`${split.merge}-`),
+            );
+          if (!split || (!editable && !live))
+            return (
+              <AdjustmentDialog
+                title="These paths are fixed"
+                onCancel={() => setRoutingSplit(null)}
+              >
+                <p>
+                  This preset sets its own path levels. Turn its blocks on or
+                  off, or use its scenes, to change what you hear.
+                </p>
+              </AdjustmentDialog>
+            );
           return (
             <AdjustmentDialog
               title={`Split · ${split.branches.length} paths`}
@@ -185,10 +204,12 @@ export function PathLevelsDialog({ rig, vm }: RigViewProps) {
                   </Button>
                 </ActionRow>
               )}
-              <Caption>
-                Removing the second-last path removes the split. Scene presets
-                keep at least one split.
-              </Caption>
+              {editable && (
+                <Caption>
+                  Removing the second-last path removes the split. Scene presets
+                  keep at least one split.
+                </Caption>
+              )}
             </AdjustmentDialog>
           );
         })()}

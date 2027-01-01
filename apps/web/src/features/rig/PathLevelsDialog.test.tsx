@@ -190,3 +190,40 @@ it('shows the device level again when a change is refused', async () => {
   refuse();
   await waitFor(() => expect(pan).toHaveAttribute('aria-valuetext', 'Centre'));
 });
+
+it('opens the levels of a preset whose routing cannot be edited', () => {
+  const { view } = props();
+  const merge = (side: string, port: number) => ({
+    target: { kind: 'merge', node: `merge-${side}`, port },
+    value: 1,
+    minimum: 0,
+    maximum: 2,
+  });
+  Object.assign(view.vm, {
+    editable: false,
+    fullRoute: null,
+    canvasRoute: fullRoute,
+    state: {
+      control: {
+        controls: [0, 1].flatMap((p) => [merge('left', p), merge('right', p)]),
+      },
+    },
+  });
+  render(<PathLevelsDialog {...view} />);
+  expect(screen.getByRole('dialog', { name: 'Split · 2 paths' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Remove path/ })).toBeNull();
+  expect(screen.queryByText(/Removing the second-last path/)).toBeNull();
+});
+
+it('says so when a preset has no path levels to change', () => {
+  const { view } = props();
+  Object.assign(view.vm, {
+    editable: false,
+    fullRoute: null,
+    canvasRoute: fullRoute,
+  });
+  render(<PathLevelsDialog {...view} />);
+  expect(
+    screen.getByRole('dialog', { name: 'These paths are fixed' }),
+  ).toBeVisible();
+});

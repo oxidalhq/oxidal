@@ -264,6 +264,10 @@ export function RigHeader({
               title="Preset actions"
               onCancel={() => setActionsOpen(false)}
             >
+              {/* On a phone the dialog covers the preset's name. */}
+              <p className="m-0 truncate font-medium">
+                {rig.displayName ?? matching?.manifest.name}
+              </p>
               <div className="grid divide-y divide-border [&>button]:h-auto [&>button]:justify-start [&>button]:rounded-none [&>button]:py-2.5 [&>button]:text-left [&>button]:whitespace-normal">
                 {onLayoutChange && (
                   <Button

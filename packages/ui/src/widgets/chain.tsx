@@ -55,6 +55,7 @@ export function DragGrip({
       data-slot="drag-grip"
       data-reorder={reorder || undefined}
       title={reorder ? 'Drag to change the signal order' : undefined}
+      style={{ scale: 'var(--label-scale, 1)' }}
       className={cn(
         'pointer-events-none absolute -top-3 left-1/2 z-10 inline-flex h-5 -translate-x-1/2 items-center gap-1 rounded-full border border-input bg-card px-2 text-muted-foreground shadow-raised transition-opacity duration-[var(--duration-fast)] motion-reduce:transition-none [&_svg]:size-3.5',
         selected

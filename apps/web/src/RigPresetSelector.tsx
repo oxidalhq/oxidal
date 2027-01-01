@@ -186,6 +186,13 @@ export function RigPresetSelector({
     advice: LoadAdvisory;
     destination: Destination;
   } | null>(null);
+  /** Sounds the player chose to play anyway, with the buffer they heard. */
+  const [allowed, setAllowed] = useRemembered<string[]>(
+    'oxidal.capture-load-allowed',
+    [],
+  );
+  const loadKey = (name: string, advice: LoadAdvisory) =>
+    `${name}:${advice.frames}`;
   function play(destination: Destination) {
     if ('choice' in destination) onSelect(destination.choice);
     else void saveAndChoose(destination.recipe);
@@ -199,7 +206,8 @@ export function RigPresetSelector({
     const item = sounds.find((item) => builtName(item.recipe!) === name);
     const advice =
       item && frames && !pads ? loadAdvisory(item, { frames }) : null;
-    if (!advice) {
+    // Asked once: a question between songs is worse than the risk.
+    if (!advice || allowed.includes(loadKey(name, advice))) {
       play(destination);
       return;
     }
@@ -791,6 +799,10 @@ export function RigPresetSelector({
               disabled={disabled || loading || !!saving}
               onClick={() => {
                 setReview(null);
+                setAllowed([
+                  ...allowed.slice(-49),
+                  loadKey(review.name, review.advice),
+                ]);
                 play(review.destination);
               }}
             >

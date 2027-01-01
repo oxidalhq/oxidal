@@ -682,7 +682,7 @@ export const AwakeDenied: Story = {
   args: { wake: 'denied' },
   play: async ({ canvasElement }) => {
     const open = within(canvasElement).getByRole('button', {
-      name: 'Keep screen awake',
+      name: 'Keep screen awake: Screen may sleep',
     });
     await expect(open).toHaveAttribute('data-wake', 'denied');
     await userEvent.click(open);

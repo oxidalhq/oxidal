@@ -31,6 +31,7 @@ export function ChangeScope({
   size = 'sm',
   presetName = 'Whole preset',
   sceneAbout,
+  what = 'Changes',
   className,
 }: {
   scope: ChangeScopeValue;
@@ -46,6 +47,8 @@ export function ChangeScope({
   presetName?: string;
   /** What This scene covers, where it is not the whole chain. */
   sceneAbout?: string;
+  /** What the choice covers here, when it is less than every change. */
+  what?: string;
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -85,7 +88,7 @@ export function ChangeScope({
             />
           )}
           <span className="truncate">
-            Changes:{' '}
+            {what}:{' '}
             {scope === 'scene' ? `${sceneName} only` : presetName.toLowerCase()}
           </span>
           <CaretDown className="size-3.5 shrink-0" aria-hidden="true" />
