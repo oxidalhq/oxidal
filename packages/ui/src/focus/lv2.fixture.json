@@ -4194,6 +4194,112 @@
     ]
   },
   {
+    "uri": "urn:oxidal:plugin:eq#stereo",
+    "name": "Oxidal EQ (Stereo)",
+    "category": "Parametric",
+    "ports": [
+      {
+        "symbol": "low",
+        "name": "Low",
+        "min": -15,
+        "max": 15,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "low_freq",
+        "name": "Low frequency",
+        "min": 50,
+        "max": 400,
+        "default": 120,
+        "unit": "Hz",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "low_mid",
+        "name": "Low mid",
+        "min": -15,
+        "max": 15,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "low_mid_freq",
+        "name": "Low mid frequency",
+        "min": 100,
+        "max": 2000,
+        "default": 400,
+        "unit": "Hz",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "high_mid",
+        "name": "High mid",
+        "min": -15,
+        "max": 15,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "high_mid_freq",
+        "name": "High mid frequency",
+        "min": 500,
+        "max": 8000,
+        "default": 1600,
+        "unit": "Hz",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "width",
+        "name": "Width",
+        "min": 0,
+        "max": 2,
+        "default": 1,
+        "integer": true,
+        "kind": "choice",
+        "choices": [
+          { "value": 0, "label": "Narrow" },
+          { "value": 1, "label": "Normal" },
+          { "value": 2, "label": "Wide" }
+        ]
+      },
+      {
+        "symbol": "high",
+        "name": "High",
+        "min": -15,
+        "max": 15,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "high_freq",
+        "name": "High frequency",
+        "min": 1500,
+        "max": 10000,
+        "default": 4000,
+        "unit": "Hz",
+        "logarithmic": true,
+        "kind": "range"
+      },
+      {
+        "symbol": "level",
+        "name": "Level",
+        "min": -24,
+        "max": 12,
+        "default": 0,
+        "unit": "dB",
+        "kind": "range"
+      }
+    ]
+  },
+  {
     "uri": "urn:oxidal:plugin:wah#stereo",
     "name": "Oxidal Wah (Stereo)",
     "category": "Filter",

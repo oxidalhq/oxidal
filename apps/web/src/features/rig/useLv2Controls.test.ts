@@ -131,3 +131,25 @@ it('turns each knob to its control and says Off as the panel does', () => {
   ]);
   expect(effectReadings('delay', effect, [])[1]!.value).toBe('Off');
 });
+
+it('puts the gain of each EQ band on the knobs, not the frequencies', () => {
+  const gains = ['low', 'low_mid', 'high_mid', 'high'];
+  const symbols = gains.flatMap((gain) => [gain, gain + '_freq']);
+  const effect = effectControls(
+    [],
+    'urn:oxidal:plugin:eq#stereo',
+    'eq',
+    symbols.map((symbol) => ({
+      target: { kind: 'lv2', node: 'eq', symbol },
+      label: symbol,
+      value: 0,
+      minimum: -15,
+      maximum: 15,
+      integer: false,
+      toggle: false,
+    })) as unknown as Parameters<typeof effectControls>[3],
+  );
+  expect(effectKnobs(effect).map(({ symbol, at }) => [symbol, at])).toEqual(
+    gains.map((gain) => [gain, 0.5]),
+  );
+});

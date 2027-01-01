@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: 2026 Richard Sentino
+# SPDX-License-Identifier: AGPL-3.0-only
+# Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+@prefix lv2: <http://lv2plug.in/ns/lv2core#> .
+@prefix doap: <http://usefulinc.com/ns/doap#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix units: <http://lv2plug.in/ns/extensions/units#> .
+
+# @see docs/native-eq.md
+<urn:oxidal:plugin:eq#mono> a lv2:Plugin, lv2:ParaEQPlugin ;
+    doap:name "Oxidal EQ (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
+    rdfs:comment "Shapes the tone with four bands. Low raises or lowers everything below its frequency and High everything above its frequency. Low mid and High mid raise or lower the sound around theirs. Width sets how much is touched around both: Narrow is 0.7 octave, Normal 1.4 and Wide 2.8. Every gain goes from -15 to +15 dB, and Level sets the output. Boosts add up, so lower Level if the next block gets too much. Knob and scene changes glide without clicks. With every gain and Level at 0 the signal is untouched. To cut rumble or fizz completely, use Oxidal Filter. No latency." ;
+    lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
+    lv2:port
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "low" ; lv2:name "Low" ; lv2:minimum -15 ; lv2:maximum 15 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "low_freq" ; lv2:name "Low frequency" ; lv2:minimum 50 ; lv2:maximum 400 ; lv2:default 120 ; lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ; units:unit units:hz ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "low_mid" ; lv2:name "Low mid" ; lv2:minimum -15 ; lv2:maximum 15 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "low_mid_freq" ; lv2:name "Low mid frequency" ; lv2:minimum 100 ; lv2:maximum 2000 ; lv2:default 400 ; lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ; units:unit units:hz ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "high_mid" ; lv2:name "High mid" ; lv2:minimum -15 ; lv2:maximum 15 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "high_mid_freq" ; lv2:name "High mid frequency" ; lv2:minimum 500 ; lv2:maximum 8000 ; lv2:default 1600 ; lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ; units:unit units:hz ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "width" ; lv2:name "Width" ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:default 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+        lv2:scalePoint [ rdfs:label "Narrow" ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> 0 ], [ rdfs:label "Normal" ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> 1 ], [ rdfs:label "Wide" ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> 2 ] ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "high" ; lv2:name "High" ; lv2:minimum -15 ; lv2:maximum 15 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "high_freq" ; lv2:name "High frequency" ; lv2:minimum 1500 ; lv2:maximum 10000 ; lv2:default 4000 ; lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ; units:unit units:hz ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "level" ; lv2:name "Level" ; lv2:minimum -24 ; lv2:maximum 12 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "in_l" ; lv2:name "Input" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 11 ; lv2:symbol "out_l" ; lv2:name "Output" ] .
+
+<urn:oxidal:plugin:eq#stereo> a lv2:Plugin, lv2:ParaEQPlugin ;
+    doap:name "Oxidal EQ (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
+    rdfs:comment "Shapes the tone with four bands. Low raises or lowers everything below its frequency and High everything above its frequency. Low mid and High mid raise or lower the sound around theirs. Width sets how much is touched around both: Narrow is 0.7 octave, Normal 1.4 and Wide 2.8. Every gain goes from -15 to +15 dB, and Level sets the output. Boosts add up, so lower Level if the next block gets too much. Knob and scene changes glide without clicks. With every gain and Level at 0 the signal is untouched. To cut rumble or fizz completely, use Oxidal Filter. No latency." ;
+    lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
+    lv2:port
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "low" ; lv2:name "Low" ; lv2:minimum -15 ; lv2:maximum 15 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 1 ; lv2:symbol "low_freq" ; lv2:name "Low frequency" ; lv2:minimum 50 ; lv2:maximum 400 ; lv2:default 120 ; lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ; units:unit units:hz ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 2 ; lv2:symbol "low_mid" ; lv2:name "Low mid" ; lv2:minimum -15 ; lv2:maximum 15 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 3 ; lv2:symbol "low_mid_freq" ; lv2:name "Low mid frequency" ; lv2:minimum 100 ; lv2:maximum 2000 ; lv2:default 400 ; lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ; units:unit units:hz ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 4 ; lv2:symbol "high_mid" ; lv2:name "High mid" ; lv2:minimum -15 ; lv2:maximum 15 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 5 ; lv2:symbol "high_mid_freq" ; lv2:name "High mid frequency" ; lv2:minimum 500 ; lv2:maximum 8000 ; lv2:default 1600 ; lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ; units:unit units:hz ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 6 ; lv2:symbol "width" ; lv2:name "Width" ; lv2:minimum 0 ; lv2:maximum 2 ; lv2:default 1 ; lv2:portProperty lv2:integer, lv2:enumeration ;
+        lv2:scalePoint [ rdfs:label "Narrow" ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> 0 ], [ rdfs:label "Normal" ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> 1 ], [ rdfs:label "Wide" ; <http://www.w3.org/1999/02/22-rdf-syntax-ns#value> 2 ] ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 7 ; lv2:symbol "high" ; lv2:name "High" ; lv2:minimum -15 ; lv2:maximum 15 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 8 ; lv2:symbol "high_freq" ; lv2:name "High frequency" ; lv2:minimum 1500 ; lv2:maximum 10000 ; lv2:default 4000 ; lv2:portProperty <http://lv2plug.in/ns/ext/port-props#logarithmic> ; units:unit units:hz ],
+      [ a lv2:InputPort, lv2:ControlPort ; lv2:index 9 ; lv2:symbol "level" ; lv2:name "Level" ; lv2:minimum -24 ; lv2:maximum 12 ; lv2:default 0 ; units:unit units:db ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 10 ; lv2:symbol "in_l" ; lv2:name "Input left" ],
+      [ a lv2:InputPort, lv2:AudioPort ; lv2:index 11 ; lv2:symbol "in_r" ; lv2:name "Input right" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 12 ; lv2:symbol "out_l" ; lv2:name "Output left" ],
+      [ a lv2:OutputPort, lv2:AudioPort ; lv2:index 13 ; lv2:symbol "out_r" ; lv2:name "Output right" ] .

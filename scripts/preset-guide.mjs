@@ -37,6 +37,7 @@ const docs = {
   bloom: 'native-bloom',
   compressor: 'native-compressor',
   echo: 'native-echo',
+  eq: 'native-eq',
   filter: 'native-filter',
   fuzz: 'native-fuzz',
   gate: 'native-gate',

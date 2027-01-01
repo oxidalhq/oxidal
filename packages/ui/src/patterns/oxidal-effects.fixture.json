@@ -1885,5 +1885,143 @@
         "input": true
       }
     ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:eq#mono",
+    "name": "Oxidal EQ (Mono)",
+    "category": "Parametric",
+    "comment": "Shapes the tone with four bands. Low raises or lowers everything below its frequency and High everything above its frequency. Low mid and High mid raise or lower the sound around theirs. Width sets how much is touched around both: Narrow is 0.7 octave, Normal 1.4 and Wide 2.8. Every gain goes from -15 to +15 dB, and Level sets the output. Boosts add up, so lower Level if the next block gets too much. Knob and scene changes glide without clicks. With every gain and Level at 0 the signal is untouched. To cut rumble or fizz completely, use Oxidal Filter. No latency.",
+    "ports": [
+      {
+        "symbol": "low",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "low_freq",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "low_mid",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "low_mid_freq",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "high_mid",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "high_mid_freq",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "width",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Narrow"
+          },
+          {
+            "label": "Normal"
+          },
+          {
+            "label": "Wide"
+          }
+        ]
+      },
+      {
+        "symbol": "high",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "high_freq",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "level",
+        "control": true,
+        "input": true
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:eq#stereo",
+    "name": "Oxidal EQ (Stereo)",
+    "category": "Parametric",
+    "comment": "Shapes the tone with four bands. Low raises or lowers everything below its frequency and High everything above its frequency. Low mid and High mid raise or lower the sound around theirs. Width sets how much is touched around both: Narrow is 0.7 octave, Normal 1.4 and Wide 2.8. Every gain goes from -15 to +15 dB, and Level sets the output. Boosts add up, so lower Level if the next block gets too much. Knob and scene changes glide without clicks. With every gain and Level at 0 the signal is untouched. To cut rumble or fizz completely, use Oxidal Filter. No latency.",
+    "ports": [
+      {
+        "symbol": "low",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "low_freq",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "low_mid",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "low_mid_freq",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "high_mid",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "high_mid_freq",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "width",
+        "control": true,
+        "input": true,
+        "scale_points": [
+          {
+            "label": "Narrow"
+          },
+          {
+            "label": "Normal"
+          },
+          {
+            "label": "Wide"
+          }
+        ]
+      },
+      {
+        "symbol": "high",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "high_freq",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "level",
+        "control": true,
+        "input": true
+      }
+    ]
   }
 ]

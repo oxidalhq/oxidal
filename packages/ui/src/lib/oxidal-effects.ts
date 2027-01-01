@@ -113,6 +113,13 @@ export const OXIDAL_EFFECTS: readonly OxidalEffect[] = [
     glyph: 'comp',
   },
   {
+    id: 'eq',
+    name: 'EQ',
+    kind: 'Equaliser',
+    summary: 'Raises or lowers the bass, two places in the middle and treble.',
+    glyph: 'peq',
+  },
+  {
     id: 'pitch',
     name: 'Pitch',
     kind: 'Pitch shift',

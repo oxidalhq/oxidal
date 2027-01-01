@@ -16,6 +16,7 @@ const EFFECTS: &[&str] = &[
     "bloom",
     "compressor",
     "echo",
+    "eq",
     "filter",
     "fuzz",
     "gate",

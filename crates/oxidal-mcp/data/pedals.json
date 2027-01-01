@@ -124,5 +124,15 @@
     "stereo": "One detector hears the louder side, and both sides get the same gain.",
     "watch": "High amount lifts hiss and lets the first pick after silence jump out, by up to 12 dB at amount 100. It is not a limiter.",
     "first_controls": ["amount", "attack", "level"]
+  },
+  "eq": {
+    "kind": "tone",
+    "place": "after the cabinet for the finished tone, or before a drive or amp to change what distorts",
+    "latency": "none",
+    "tail": "none",
+    "input_level": "Not affected by level. A boost drives the next block harder.",
+    "stereo": "Both sides get the same curve and stay separate.",
+    "watch": "Overlapping boosts add up and there is no limiter. Lower level after a boost. It lowers rumble and fizz but does not remove them; use filter for that.",
+    "first_controls": ["low_mid", "high_mid", "level"]
   }
 }

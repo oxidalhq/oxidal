@@ -10,7 +10,11 @@ import type { PluginControl } from '@oxidal/design-system/patterns/plugin-panel'
 
 import { installedLv2, type Lv2Plugin, type RigControl } from '../../api';
 import type { SceneNativeControl } from '../../generated/contract';
-import { liveLv2Controls, quickEffectLayout } from '../../lv2PluginPanel';
+import {
+  liveLv2Controls,
+  mainControls,
+  quickEffectLayout,
+} from '../../lv2PluginPanel';
 import type { NewScene, SceneControl } from '../../sceneEdit';
 import { atTempo, type PlayedTempo } from './tempoSync';
 import type { RigViewProps } from './useMixedRigSession';
@@ -86,9 +90,11 @@ export function effectControls(
     tempo,
   );
   const layout = quickEffectLayout(uri);
+  const first: readonly string[] | undefined =
+    layout?.main ?? mainControls(uri);
   const main: PluginControl[] = (
-    layout
-      ? layout.main.flatMap((symbol) => {
+    first
+      ? first.flatMap((symbol) => {
           const found = all.find((c) => c.symbol === symbol);
           return found ? [found] : [];
         })

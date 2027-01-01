@@ -75,6 +75,8 @@ const RUST = {
   // Peaks of different heights, pressed to one level.
   compressor:
     '<path d="M30 52H132V60H30zM50 66H62V96H50zM72 66H84V96H72zM94 66H106V96H94zM116 66H128V96H116z"/>',
+  // A curve with one dip and one rise.
+  eq: line('M30 72H52C66 72 64 92 78 92S94 52 108 52 122 72 136 72H196', 10),
 };
 
 const pedalKnob = (x, y, r) =>

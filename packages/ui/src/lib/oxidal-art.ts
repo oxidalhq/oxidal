@@ -14,6 +14,7 @@ export const OXIDAL_EFFECT_IDS = [
   'filter',
   'gate',
   'compressor',
+  'eq',
   'hold',
   'swell',
   'pitch',

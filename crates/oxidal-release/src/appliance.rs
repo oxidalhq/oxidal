@@ -191,6 +191,7 @@ pub fn required() -> Vec<String> {
         "pitch",
         "gate",
         "compressor",
+        "eq",
         "hold",
         "swell",
     ] {

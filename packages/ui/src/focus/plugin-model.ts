@@ -41,6 +41,7 @@ const suggested: Record<string, string[]> = {
   Sustain: ['drive', 'bloom', 'level'],
   Fuzz: ['drive', 'tone', 'level'],
   Wah: ['position', 'depth', 'mix'],
+  EQ: ['low', 'low_mid', 'high_mid', 'high'],
   GxCompressor: ['THRESHOLD', 'RATIO', 'ATTACK'],
   '3 Band EQ': ['low', 'mid', 'high'],
   'Dragonfly Hall Reverb': ['decay', 'size', 'late_level'],

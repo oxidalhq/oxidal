@@ -19,6 +19,7 @@ Rust crates.
 | Oxidal Filter     | `crates/oxidal-filter`     | [native-filter.md](native-filter.md)         |
 | Oxidal Gate       | `crates/oxidal-gate`       | [native-gate.md](native-gate.md)             |
 | Oxidal Compressor | `crates/oxidal-compressor` | [native-compressor.md](native-compressor.md) |
+| Oxidal EQ         | `crates/oxidal-eq`         | [native-eq.md](native-eq.md)                 |
 
 ## Shared crates
 

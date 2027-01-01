@@ -160,3 +160,13 @@ export function quickEffectLayout(uri: string | undefined) {
   )?.[1] as keyof typeof effectLayouts | undefined;
   return effect ? effectLayouts[effect] : undefined;
 }
+
+/**
+ * The controls an effect shows first when its first four are not the ones
+ * people turn: the gain of each EQ band, without the frequencies between them.
+ */
+export function mainControls(uri: string | undefined) {
+  return /^urn:oxidal:plugin:eq#(?:mono|stereo)$/.test(uri ?? '')
+    ? ['low', 'low_mid', 'high_mid', 'high']
+    : undefined;
+}
