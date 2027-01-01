@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-//! Narrow device administration protocol. Credentials are never part of readback.
+//! Narrow device administration protocol. Ordinary readback never holds a
+//! credential; two requests return one saved password when the player asks.
 //! @see docs/device-service.md
 #[cfg(unix)]
 pub mod ipc;
@@ -14,6 +15,8 @@ pub mod policy;
 pub mod power;
 pub mod public_network;
 pub mod radio;
+#[cfg(unix)]
+pub mod sign_in;
 pub mod storage;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -85,6 +88,23 @@ pub enum Command {
     Storage {
         mode: storage::StorageMode,
     },
+    /// The stored password of one saved Wi-Fi network or the hotspot.
+    #[schemars(skip)]
+    WifiPassword {
+        uuid: String,
+    },
+    /// The password for signing in to Oxidal in a browser.
+    #[schemars(skip)]
+    SignInPassword {},
+}
+/// A password on its way to the signed-in player. It never prints itself.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Secret(pub String);
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[redacted]")
+    }
 }
 impl std::fmt::Debug for Command {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -108,6 +128,8 @@ impl std::fmt::Debug for Command {
             Self::Pack { .. } => "Pack",
             Self::StorageStatus {} => "StorageStatus",
             Self::Storage { .. } => "Storage",
+            Self::WifiPassword { .. } => "WifiPassword",
+            Self::SignInPassword {} => "SignInPassword",
         })
     }
 }
@@ -164,7 +186,7 @@ impl Command {
                 validate_ssid(ssid)?;
             }
             Self::HotspotRadio { interface, .. } => validate_interface(interface)?,
-            Self::Forget { uuid } => validate_uuid(uuid)?,
+            Self::Forget { uuid } | Self::WifiPassword { uuid } => validate_uuid(uuid)?,
             Self::Connect { interface, uuid } => {
                 validate_interface(interface)?;
                 validate_uuid(uuid)?;
@@ -225,6 +247,12 @@ pub struct NetworkCapabilities {
     pub hotspot_radio: bool,
     #[serde(default)]
     pub country: bool,
+    /// Saved Wi-Fi passwords can be shown when the player asks.
+    #[serde(default)]
+    pub wifi_password: bool,
+    /// The device keeps its sign-in password in a form that can be shown.
+    #[serde(default)]
+    pub sign_in_password: bool,
     pub schema_version: u8,
     pub saved_connect: bool,
 }
@@ -317,7 +345,7 @@ pub struct NetworkState {
     pub pending: Option<Pending>,
     pub message: String,
 }
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Reply {
     pub state: Option<NetworkState>,
@@ -325,6 +353,9 @@ pub struct Reply {
     pub packs: Option<packs::PackState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub storage: Option<storage::StorageState>,
+    /// Only in answer to a password request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub secret: Option<Secret>,
     pub error: Option<String>,
 }
 

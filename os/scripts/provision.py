@@ -252,6 +252,8 @@ def create_access(path):
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     hashed = subprocess.check_output(['openssl', 'passwd', '-6', '-stdin'], input=password + '\n', text=True).strip()
     (directory / 'access.htpasswd').write_text('oxidal:' + hashed + '\n')
+    # Root keeps this on the card so Settings can show it to someone signed in.
+    (directory / 'access.password').write_text(password + '\n')
     recovery_hash = subprocess.check_output(['openssl', 'passwd', '-6', '-stdin'], input=recovery + '\n', text=True).strip()
     (directory / 'recovery.shadow').write_text('oxidal-admin:' + recovery_hash + '\n')
     profile = {'ssid': 'Oxidal-' + secrets.token_hex(3), 'password': wifi, 'country': 'NZ'}
@@ -292,6 +294,9 @@ def appliance_files(bundle, access, hotspot):
             files['etc/oxidal/tls/' + name] = inside(access, name).read_bytes()
         files.update(public_certificate_files(access, hotspot))
         files['etc/oxidal/access.htpasswd'] = inside(access, 'access.htpasswd').read_bytes()
+        # Access folders made before this file existed still work without it.
+        if (access / 'access.password').is_file():
+            files['etc/oxidal/access.password'] = inside(access, 'access.password').read_bytes()
         files['etc/nginx/conf.d/oxidal.conf'] = (HERE / 'config/oxidal-nginx.conf').read_bytes()
     if hotspot:
         if not access or data['target'] != 'linux-arm64':
@@ -358,7 +363,7 @@ def provision(path, apply=False, bundle=None, access=None, hotspot=False):
                 stream.write(files[name])
                 stream.flush()
                 os.fsync(stream.fileno())
-            temporary.chmod(0o755 if name.startswith(('opt/oxidal/bin/', 'opt/oxidal/splitter/current/bin/')) else (0o600 if name.endswith('.key') or name.endswith('.nmconnection') or name == 'var/lib/NetworkManager/NetworkManager.state' else 0o644))
+            temporary.chmod(0o755 if name.startswith(('opt/oxidal/bin/', 'opt/oxidal/splitter/current/bin/')) else (0o600 if name.endswith(('.key', '.nmconnection')) or name == 'etc/oxidal/access.password' or name == 'var/lib/NetworkManager/NetworkManager.state' else 0o644))
             os.replace(temporary, target)
     return {'mode': 'apply' if apply else 'dry-run', 'root': str(root), 'changes': changes, 'services_enabled': [], 'device_writes': False}
 

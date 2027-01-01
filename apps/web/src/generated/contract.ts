@@ -1101,6 +1101,17 @@ export type OccurrenceAction =
   | {
       kind: 'remove';
     };
+/**
+ * Which saved password the player wants to see.
+ */
+export type PasswordRequest =
+  | {
+      type: 'wifi';
+      uuid: string;
+    }
+  | {
+      type: 'sign_in';
+    };
 export type PerformanceKind = 'rig' | 'bank';
 export type OptimiseStrategy = 'preserve_tone' | 'balanced' | 'low_latency';
 export type PlayerCommand =
@@ -1740,6 +1751,8 @@ export interface Contract {
   network_command: Command3;
   network_state: NetworkState;
   occurrence_edit: OccurrenceEdit;
+  password_reply: PasswordReply;
+  password_request: PasswordRequest;
   performance_result: PerformanceResult;
   performance_screen: PerformanceScreen;
   player_order: PlayerOrder;
@@ -4722,6 +4735,14 @@ export interface NetworkCapabilities {
   open_join?: boolean;
   saved_connect: boolean;
   schema_version: number;
+  /**
+   * The device keeps its sign-in password in a form that can be shown.
+   */
+  sign_in_password?: boolean;
+  /**
+   * Saved Wi-Fi passwords can be shown when the player asks.
+   */
+  wifi_password?: boolean;
 }
 /**
  * Public managed-profile settings, not a measurement of the current RF channel.
@@ -4770,6 +4791,9 @@ export interface OccurrenceEdit {
   action: OccurrenceAction;
   entry: string;
   expected_revision: string;
+}
+export interface PasswordReply {
+  password: string;
 }
 export interface PerformanceResult {
   candidate: number;

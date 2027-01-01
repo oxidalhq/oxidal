@@ -45,6 +45,7 @@ class AccessTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 provision.create_access(access)
             password = (access / 'access.txt').read_text().split('Password: ')[1].splitlines()[0]
+            self.assertEqual((access / 'access.password').read_text(), password + '\n')
             backend = ThreadingHTTPServer(('127.0.0.1', 0), Backend)
             thread = threading.Thread(target=backend.serve_forever, daemon=True)
             thread.start()

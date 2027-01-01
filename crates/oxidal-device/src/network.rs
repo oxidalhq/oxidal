@@ -1209,6 +1209,31 @@ impl Network {
             }
         }
     }
+    /// The stored password of one saved Wi-Fi network, for the player who asked.
+    pub async fn password(&self, uuid: &str) -> Result<crate::Secret> {
+        Command::WifiPassword { uuid: uuid.into() }.validate()?;
+        let read = nm(&[
+            "--escape",
+            "no",
+            "--show-secrets",
+            "--get-values",
+            "802-11-wireless.ssid,802-11-wireless-security.psk",
+            "connection",
+            "show",
+            "uuid",
+            uuid,
+        ])
+        .await
+        .map_err(|_| "That saved network could not be read")?;
+        let mut lines = read.lines();
+        if lines.next().is_none_or(str::is_empty) {
+            return Err("That is not a saved Wi-Fi network");
+        }
+        match lines.next() {
+            Some(password) if !password.is_empty() => Ok(crate::Secret(password.into())),
+            _ => Err("This network has no saved password"),
+        }
+    }
     pub async fn command(&mut self, command: Command) -> Result<NetworkState> {
         command.validate()?;
         let cancel = matches!(&command, Command::Cancel { .. });
@@ -1222,6 +1247,8 @@ impl Network {
                         open_join: true,
                         hotspot_radio: true,
                         country: true,
+                        wifi_password: true,
+                        sign_in_password: crate::sign_in::kept(),
                     }),
                     ..Default::default()
                 });
@@ -1450,6 +1477,48 @@ mod tests {
             ("CheckpointDestroy", Ok("")),
             ("TYPE,STATE", Ok("wifi:connected\n")),
         ])
+    }
+    #[tokio::test]
+    async fn a_saved_password_is_read_only_by_its_own_request() {
+        const ID: &str = "11111111-1111-1111-1111-111111111111";
+        let fixture = Fixture::new();
+        let mut network = fixture.network();
+        let asked = format!(
+            "--show-secrets --get-values 802-11-wireless.ssid,802-11-wireless-security.psk connection show uuid {ID}"
+        );
+        let replies = responses(&[
+            (&asked, Ok("Studio:one\n test-only\\pass \n")),
+            (&asked, Ok("Cafe\n\n")),
+            (&asked, Ok("\n\n")),
+            (&asked, Err("test-only failure")),
+        ]);
+        COMMANDS
+            .scope(RefCell::new(replies), async {
+                let secret = network.password(ID).await.unwrap();
+                assert_eq!(secret.0, " test-only\\pass ");
+                let reply = crate::Reply {
+                    secret: Some(secret),
+                    ..Default::default()
+                };
+                assert!(!format!("{reply:?}").contains("test-only"));
+                for expected in [
+                    "This network has no saved password",
+                    "That is not a saved Wi-Fi network",
+                    "That saved network could not be read",
+                ] {
+                    assert_eq!(network.password(ID).await.unwrap_err(), expected);
+                }
+                assert!(network.password("--show-secrets").await.is_err());
+                // Neither request changes or reads the network by the usual way.
+                for command in [
+                    Command::WifiPassword { uuid: ID.into() },
+                    Command::SignInPassword {},
+                ] {
+                    assert!(network.command(command).await.is_err());
+                }
+                COMMANDS.with(|q| assert!(q.borrow().is_empty()));
+            })
+            .await;
     }
     #[tokio::test]
     async fn capability_read_has_no_network_operation_and_status_stays_legacy_compatible() {

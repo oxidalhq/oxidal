@@ -19,12 +19,14 @@ import {
   type NetworkDraft,
 } from '@oxidal/design-system/patterns/network-change-dialog';
 import { NetworkSettings as NetworkSettingsView } from '@oxidal/design-system/patterns/network-settings';
+import { SignInDetails } from '@oxidal/design-system/patterns/saved-secret';
 import {
   SettingDisclosure,
   SettingNotice,
   SettingRow,
 } from '@oxidal/design-system/patterns/settings-page';
 
+import { devicePassword } from './api';
 import { DeviceAccess } from './DeviceAccess';
 import { useDeviceNetwork } from './useDeviceNetwork';
 import { wifiNetworks } from './wifiNetworks';
@@ -164,6 +166,13 @@ export function NetworkSettings({ connected }: { connected: boolean }) {
                   WPA2 setup remains available.
                 </SettingNotice>
               )}
+            {state?.available &&
+              capabilities?.hotspot_radio &&
+              !capabilities.wifi_password && (
+                <SettingNotice>
+                  Update the device service to show saved passwords here.
+                </SettingNotice>
+              )}
             {!connected && (
               <SettingNotice tone="warning">
                 Reconnect to Oxidal before changing the network.
@@ -244,7 +253,28 @@ export function NetworkSettings({ connected }: { connected: boolean }) {
         onChangeRadio={() => {
           if (capabilities?.hotspot_radio) open({ kind: 'radio' });
         }}
-        access={<DeviceAccess network={readError ? null : state} />}
+        access={
+          <>
+            {connected && state?.available && capabilities?.wifi_password && (
+              <SignInDetails
+                username="oxidal"
+                networks={state.saved.map((profile) => ({
+                  id: profile.uuid,
+                  name: savedName(profile.uuid),
+                  hotspot: profile.name === 'oxidal-hotspot',
+                  reveal: () =>
+                    devicePassword({ type: 'wifi', uuid: profile.uuid }),
+                }))}
+                signIn={
+                  capabilities.sign_in_password
+                    ? () => devicePassword({ type: 'sign_in' })
+                    : undefined
+                }
+              />
+            )}
+            <DeviceAccess network={readError ? null : state} />
+          </>
+        }
         dialogs={
           edit && (
             <NetworkChangeDialog

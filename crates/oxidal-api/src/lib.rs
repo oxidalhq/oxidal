@@ -293,6 +293,8 @@ pub struct Contract {
     pub effect_packs: oxidal_device::packs::PackState,
     pub storage_state: oxidal_device::storage::StorageState,
     pub storage_request: storage_lock::StorageRequest,
+    pub password_request: device::PasswordRequest,
+    pub password_reply: device::PasswordReply,
     pub audio_state: oxidal_audio::lifecycle::AudioState,
     pub rig_audio_state: oxidal_engine::protocol::RigAudioState,
     pub rig_audio_command: oxidal_engine::protocol::RigAudioCommand,
@@ -747,6 +749,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         .route("/debug/logs", get(debug::logs))
         .route("/terminal/{mode}", post(terminal::command))
         .route("/device/network", get(device::state).post(device::command))
+        .route("/device/password", post(device::password))
         .route(
             "/device/storage",
             get(storage_lock::state).post(storage_lock::change),

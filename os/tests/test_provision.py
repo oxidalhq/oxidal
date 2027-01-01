@@ -304,4 +304,11 @@ class ApplianceTests(ProvisionTests):
         self.assertIn('host-record=captive.apple.com,10.42.0.1', dns)
         self.assertNotIn('address=/#/', dns)
         self.assertEqual(state.stat().st_mode & 0o777, 0o600)
+        kept = self.root / 'etc/oxidal/access.password'
+        self.assertEqual(kept.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(kept.read_bytes(), (access / 'access.password').read_bytes())
+        self.assertNotIn(kept.read_text().strip(), (self.root / 'etc/oxidal/access.htpasswd').read_text())
         self.assertEqual(provision.provision(self.root, True, self.bundle, access, True)['changes'], [])
+        # An access folder made before the password was kept still makes a card.
+        (access / 'access.password').unlink()
+        self.assertNotIn('etc/oxidal/access.password', provision.appliance_files(self.bundle, access, True)[0])

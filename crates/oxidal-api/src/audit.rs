@@ -188,7 +188,7 @@ fn operation(path: &str) -> Option<Operation> {
         "/graph-audio" => Operation::EffectsAudio,
         "/packs/{id}/{action}" => Operation::EffectPacks,
         "/device/storage" => Operation::Storage,
-        "/device/network" => Operation::Network,
+        "/device/network" | "/device/password" => Operation::Network,
         "/account/tone3000" => Operation::Account,
         "/native" => Operation::NativeEditor,
         "/native/defaults" => Operation::NativeDefaults,

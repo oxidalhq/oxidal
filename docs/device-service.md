@@ -31,13 +31,13 @@ flowchart LR
 The daemon has no system privileges. A separate root service does the four
 things that need them, and nothing else.
 
-| Protection                 | What it means                                                                           |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| Fixed commands only        | The service accepts typed network, power, pack and storage requests. There is no shell. |
-| No caller-chosen programs  | A request cannot name a program, file path, package or command option.                  |
-| Caller checked             | The service checks the user ID on its socket and accepts only the daemon or root.       |
-| Bounded requests           | Messages are limited to 64 KiB, and every read, write and command has a time limit.     |
-| Passwords kept out of view | Wi-Fi passwords are never logged, returned to the browser or put on a command line.     |
+| Protection                 | What it means                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Fixed commands only        | The service accepts typed network, power, pack and storage requests. There is no shell.                            |
+| No caller-chosen programs  | A request cannot name a program, file path, package or command option.                                             |
+| Caller checked             | The service checks the user ID on its socket and accepts only the daemon or root.                                  |
+| Bounded requests           | Messages are limited to 64 KiB, and every read, write and command has a time limit.                                |
+| Passwords kept out of view | Passwords are never logged or put on a command line. One is returned only when someone signed in presses **Show**. |
 
 ### Effect packs on your own Linux system
 
@@ -98,6 +98,14 @@ sequenceDiagram
 **Forget** removes an inactive network that Oxidal saved. It cannot remove the
 hotspot or a connection another program created. Two saved networks with the
 same name stay separate.
+
+**Passwords.** Under **Passwords**, **Show** reveals the password of the hotspot
+or a saved network, so you can connect another phone. It hides again after 30
+seconds or when you leave the page, and you can show it again any time. The
+same list has the username and password for signing in to Oxidal. A card made
+before Oxidal kept that password holds only a one-way code of it, which nobody
+can read back. Use the `access.txt` in the folder from when you made the card.
+AI assistants cannot read any of these passwords.
 
 **Addresses.** The device service reads public addresses, the hotspot name and
 channel, and managed Wi-Fi names through NetworkManager. A restricted audio
@@ -249,12 +257,13 @@ mode you reviewed is still the one queued. See [storage lock](storage-lock.md).
 
 ### API
 
-| Address                                        | Purpose                                       |
-| ---------------------------------------------- | --------------------------------------------- |
-| `GET` and `POST /api/v1/device/network`        | Read network state and send a network change. |
-| `GET /api/v1/packs`                            | List effect packs and the current job.        |
-| `POST /api/v1/packs/{id}/install` or `/remove` | Start an install or removal.                  |
-| `GET` and `PUT /api/v1/setup`                  | Read or save the first setup step.            |
+| Address                                        | Purpose                                        |
+| ---------------------------------------------- | ---------------------------------------------- |
+| `GET` and `POST /api/v1/device/network`        | Read network state and send a network change.  |
+| `POST /api/v1/device/password`                 | Read one saved password for someone signed in. |
+| `GET /api/v1/packs`                            | List effect packs and the current job.         |
+| `POST /api/v1/packs/{id}/install` or `/remove` | Start an install or removal.                   |
+| `GET` and `PUT /api/v1/setup`                  | Read or save the first setup step.             |
 
 Setup keeps its step in `setup.json` beside the presets, because the browser may
 come back at another address after a Wi-Fi change. A missing or damaged file
@@ -283,11 +292,11 @@ image. It needs the administrator password and briefly interrupts audio. Add
 
 ### Tests
 
-| Command                       | Covers                                                                                                   |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `cargo test -p oxidal-device` | Message limits, hidden passwords, the pack list, packs-only refusals, confirmation, expiry and recovery. |
-| `cargo test -p oxidal-api`    | Hosts without the root service, strict requests and passwords that are never echoed.                     |
-| Browser tests                 | Review, apply, reconnect and confirm, with a simulated network.                                          |
+| Command                       | Covers                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `cargo test -p oxidal-device` | Message limits, passwords hidden from logs, the pack list, packs-only refusals, confirmation, expiry and recovery. |
+| `cargo test -p oxidal-api`    | Hosts without the root service, strict requests, and passwords returned only by their own request.                 |
+| Browser tests                 | Review, apply, reconnect and confirm, with a simulated network.                                                    |
 
 To run against a real NetworkManager, use a disposable ARM64 container or
 image, as root, with a system bus and NetworkManager already running:

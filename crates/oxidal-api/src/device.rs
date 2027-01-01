@@ -10,7 +10,9 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use oxidal_device::{Command, NetworkState};
+use oxidal_device::{Command, NetworkState, Secret};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 async fn dispatch(shared: Arc<Shared>, command: Command) -> Response {
     if let Err(error) = command.validate() {
@@ -98,6 +100,10 @@ pub(super) async fn command(
     body: Result<Json<Command>, JsonRejection>,
 ) -> Response {
     match body {
+        // A password has its own request, which no other one can stand in for.
+        Ok(Json(Command::WifiPassword { .. } | Command::SignInPassword {})) => {
+            failure(StatusCode::BAD_REQUEST, "Invalid network command")
+        }
         Ok(Json(command)) if matches!(command, Command::Status {} | Command::Scan {}) => {
             dispatch(shared, command).await
         }
@@ -122,5 +128,61 @@ pub(super) async fn command(
             })
         }
         Err(_) => failure(StatusCode::BAD_REQUEST, "Invalid network command"),
+    }
+}
+
+/// Which saved password the player wants to see.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum PasswordRequest {
+    /// A saved Wi-Fi network or the hotspot.
+    Wifi { uuid: String },
+    /// Signing in to Oxidal in a browser.
+    SignIn {},
+}
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct PasswordReply {
+    #[schemars(with = "String")]
+    pub password: Secret,
+}
+/// Show one saved password to the signed-in player. It is never cached or logged.
+/// @see docs/device-service.md
+pub(super) async fn password(
+    State(shared): State<Arc<Shared>>,
+    body: Result<Json<PasswordRequest>, JsonRejection>,
+) -> Response {
+    let command = match body {
+        Ok(Json(PasswordRequest::Wifi { uuid })) => Command::WifiPassword { uuid },
+        Ok(Json(PasswordRequest::SignIn {})) => Command::SignInPassword {},
+        Err(_) => return failure(StatusCode::BAD_REQUEST, "Invalid password request"),
+    };
+    if let Err(error) = command.validate() {
+        return failure(StatusCode::UNPROCESSABLE_ENTITY, error);
+    }
+    let Some(path) = &shared.config.device_socket else {
+        return failure(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Network administration is unavailable on this host",
+        );
+    };
+    #[cfg(unix)]
+    let result = oxidal_device::ipc::request(path, &command).await;
+    #[cfg(not(unix))]
+    let result: Result<oxidal_device::Reply, &str> = Err("Device service requires Linux");
+    match result {
+        Ok(reply) => match (reply.secret, reply.error) {
+            (Some(password), None) => (
+                [(header::CACHE_CONTROL, "no-store")],
+                Json(PasswordReply { password }),
+            )
+                .into_response(),
+            (_, Some(error)) if error == "Invalid device request" => failure(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Update the device service to show saved passwords",
+            ),
+            (_, Some(error)) => failure(StatusCode::CONFLICT, &error),
+            _ => failure(StatusCode::BAD_GATEWAY, "Invalid device response"),
+        },
+        Err(error) => failure(StatusCode::SERVICE_UNAVAILABLE, error),
     }
 }

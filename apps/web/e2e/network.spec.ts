@@ -410,3 +410,73 @@ test('network setup reviews link loss, clears credentials and confirms recovery'
     ),
   ).toBe(true);
 });
+
+test('saved passwords stay hidden until Show and come from their own request', async ({
+  page,
+}) => {
+  const hotspot = '11111111-1111-4111-8111-111111111111';
+  const home = '22222222-2222-4222-8222-222222222222';
+  const state: NetworkState = {
+    available: true,
+    wireless_enabled: true,
+    message: '',
+    pending: null,
+    policy: null,
+    radio: null,
+    capabilities: {
+      schema_version: 1,
+      saved_connect: true,
+      open_join: true,
+      hotspot_radio: true,
+      wifi_password: true,
+      sign_in_password: false,
+    },
+    interfaces: [],
+    networks: [],
+    saved: [
+      {
+        uuid: hotspot,
+        ssid: 'Oxidal-test',
+        name: 'oxidal-hotspot',
+        active: true,
+        managed: false,
+      },
+      { uuid: home, ssid: 'Home', name: 'Home', active: false, managed: true },
+    ],
+  };
+  const asked: unknown[] = [];
+  await page.route('**/api/v1/device/network', (route) =>
+    route.fulfill({ json: state }),
+  );
+  await page.route('**/api/v1/device/password', (route) => {
+    const body = route.request().postDataJSON();
+    asked.push(body);
+    return body.uuid === home
+      ? route.fulfill({
+          status: 409,
+          json: { error: 'This network has no saved password' },
+        })
+      : route.fulfill({ json: { password: 'test-only-pass' } });
+  });
+  await page.goto('/#settings/connections');
+  const show = (name: string) =>
+    page.getByRole('button', { name: `Show the password for ${name}` });
+  await expect(show('Oxidal-test')).toBeVisible();
+  expect(asked).toEqual([]);
+  await show('Oxidal-test').click();
+  await expect(page.getByText('test-only-pass')).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Hide the password for Oxidal-test' })
+    .click();
+  await expect(page.getByText('test-only-pass')).toHaveCount(0);
+  await show('Home').click();
+  await expect(
+    page.getByText('This network has no saved password'),
+  ).toBeVisible();
+  expect(asked).toEqual([
+    { type: 'wifi', uuid: hotspot },
+    { type: 'wifi', uuid: home },
+  ]);
+  // An older card keeps the sign-in password only as a one-way code.
+  await expect(page.getByText('Cannot be shown')).toBeVisible();
+});

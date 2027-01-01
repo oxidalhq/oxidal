@@ -131,9 +131,8 @@ mod tests {
                 capabilities,
                 ..Default::default()
             }),
-            packs: None,
-            storage: None,
             error: error.map(str::to_owned),
+            ..Default::default()
         }
     }
     #[test]

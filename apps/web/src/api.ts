@@ -455,6 +455,26 @@ export async function deviceNetwork(
   return body;
 }
 
+const passwordValidator = ajv.compile<Contract['password_reply']>({
+  $defs: schema.$defs,
+  $ref: '#/$defs/PasswordReply',
+});
+/** One saved password, read only when the player asks to see it. */
+export async function devicePassword(
+  request: Contract['password_request'],
+): Promise<string> {
+  const body = await presetResponse(
+    await fetch('/api/v1/device/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    }),
+  );
+  if (!passwordValidator(body))
+    throw new Error('Incompatible password response');
+  return body.password;
+}
+
 export type StorageState = Contract['storage_state'];
 export type StorageRequest = Contract['storage_request'];
 const storageValidator = ajv.compile<StorageState>({

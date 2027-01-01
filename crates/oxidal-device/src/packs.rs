@@ -256,10 +256,9 @@ impl Manager {
             Err(error) => (None, Some(error.into())),
         };
         crate::Reply {
-            state: None,
             packs,
-            storage: None,
             error,
+            ..Default::default()
         }
     }
 

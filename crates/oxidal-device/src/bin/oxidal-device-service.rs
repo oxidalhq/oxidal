@@ -112,7 +112,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 if !allowed(&stream).await? {continue;}
                 let command=receive(&mut stream).await;
                 if command.as_ref().is_some_and(|command| power_guard.blocks(command)) {
-                    let reply=Reply{state:None,packs:None,storage:None,error:Some("A system power request is already accepted".into())};
+                    let reply=Reply{state:None,packs:None,storage:None,secret:None,error:Some("A system power request is already accepted".into())};
                     send(&mut stream,&reply).await?;
                     continue;
                 }
@@ -126,11 +126,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         Ok(state)=> {
                             let queued = expected_mode.map(|mode| (mode,storage.state()));
                             match power_guard.admit(&state,packs.busy().await,queued.as_ref().map(|(mode,state)|(*mode,state))) {
-                                Ok(())=>Reply{state:Some(oxidal_device::NetworkState{message:"System power request accepted; unsaved edits will be lost".into(),..state}),packs:None,storage:None,error:None},
-                                Err(error)=>Reply{state:None,packs:None,storage:None,error:Some(error.into())},
+                                Ok(())=>Reply{state:Some(oxidal_device::NetworkState{message:"System power request accepted; unsaved edits will be lost".into(),..state}),packs:None,storage:None,secret:None,error:None},
+                                Err(error)=>Reply{state:None,packs:None,storage:None,secret:None,error:Some(error.into())},
                             }
                         },
-                        _=>Reply{state:None,packs:None,storage:None,error:Some("Finish network recovery before a system power request".into())}
+                        _=>Reply{state:None,packs:None,storage:None,secret:None,error:Some("Finish network recovery before a system power request".into())}
                     };
                     let accepted=reply.error.is_none();
                     let sent=tokio::time::timeout(Duration::from_secs(2),ipc::write(&mut stream,&serde_json::to_vec(&reply)?)).await;
@@ -151,8 +151,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         _=>unreachable!(),
                     };
                     let reply=match result {
-                        Ok(state)=>Reply{state:None,packs:None,storage:Some(state),error:None},
-                        Err(error)=>Reply{state:None,packs:None,storage:None,error:Some(error.into())},
+                        Ok(state)=>Reply{state:None,packs:None,storage:Some(state),secret:None,error:None},
+                        Err(error)=>Reply{state:None,packs:None,storage:None,secret:None,error:Some(error.into())},
+                    };
+                    send(&mut stream,&reply).await?;
+                    continue;
+                }
+                if matches!(&command,Some(Command::WifiPassword{..}|Command::SignInPassword{})) {
+                    let result=match command {
+                        Some(Command::WifiPassword{uuid})=>network.password(&uuid).await,
+                        _=>oxidal_device::sign_in::password(),
+                    };
+                    let reply=match result {
+                        Ok(secret)=>Reply{secret:Some(secret),..Default::default()},
+                        Err(error)=>Reply{error:Some(error.into()),..Default::default()},
                     };
                     send(&mut stream,&reply).await?;
                     continue;
@@ -172,7 +184,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     public_network.enrich(state).await;
                 }
                 let activate=changing && result.is_ok();
-                let reply=match result {Ok(state)=>Reply{state:Some(state),packs:None,storage:None,error:None},Err(error)=>Reply{state:None,packs:None,storage:None,error:Some(error.into())}};
+                let reply=match result {Ok(state)=>Reply{state:Some(state),packs:None,storage:None,secret:None,error:None},Err(error)=>Reply{state:None,packs:None,storage:None,secret:None,error:Some(error.into())}};
                 send(&mut stream,&reply).await?;
                 if activate {
                     // Let the browser receive instructions before changing its network link.

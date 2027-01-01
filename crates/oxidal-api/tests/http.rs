@@ -1855,6 +1855,38 @@ async fn network_boundary_is_optional_strict_and_redacts_invalid_credentials() {
         assert_eq!(response.status().as_u16(), status);
         assert!(!response.text().await.unwrap().contains("do-not-echo-this"));
     }
+    // Saved passwords have their own request, which needs the device service.
+    const ID: &str = "11111111-1111-1111-1111-111111111111";
+    for (route, body, status) in [
+        ("network", json!({"type":"wifi_password","uuid":ID}), 400),
+        ("network", json!({"type":"sign_in_password"}), 400),
+        (
+            "password",
+            json!({"type":"wifi","uuid":"--show-secrets"}),
+            422,
+        ),
+        (
+            "password",
+            json!({"type":"wifi","uuid":ID,"path":"/etc/shadow"}),
+            400,
+        ),
+        ("password", json!({"type":"wifi","uuid":ID}), 503),
+        ("password", json!({"type":"sign_in"}), 503),
+    ] {
+        let response = client
+            .post(format!("{url}/device/{route}"))
+            .json(&body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status().as_u16(), status, "{route} {body}");
+    }
+    let read = client
+        .get(format!("{url}/device/password"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(read.status(), 405);
     task.abort();
 }
 

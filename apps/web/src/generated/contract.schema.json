@@ -277,6 +277,12 @@
     "occurrence_edit": {
       "$ref": "#/$defs/OccurrenceEdit"
     },
+    "password_reply": {
+      "$ref": "#/$defs/PasswordReply"
+    },
+    "password_request": {
+      "$ref": "#/$defs/PasswordRequest"
+    },
     "performance_result": {
       "$ref": "#/$defs/PerformanceResult"
     },
@@ -678,6 +684,8 @@
     "effect_packs",
     "storage_state",
     "storage_request",
+    "password_request",
+    "password_reply",
     "audio_state",
     "rig_audio_state",
     "rig_audio_command",
@@ -10719,6 +10727,16 @@
           "format": "uint8",
           "maximum": 255,
           "minimum": 0
+        },
+        "sign_in_password": {
+          "description": "The device keeps its sign-in password in a form that can be shown.",
+          "type": "boolean",
+          "default": false
+        },
+        "wifi_password": {
+          "description": "Saved Wi-Fi passwords can be shown when the player asks.",
+          "type": "boolean",
+          "default": false
         }
       },
       "additionalProperties": false,
@@ -11409,6 +11427,47 @@
       },
       "additionalProperties": false,
       "required": ["target", "controller"]
+    },
+    "PasswordReply": {
+      "type": "object",
+      "properties": {
+        "password": {
+          "type": "string"
+        }
+      },
+      "required": ["password"]
+    },
+    "PasswordRequest": {
+      "description": "Which saved password the player wants to see.",
+      "oneOf": [
+        {
+          "description": "A saved Wi-Fi network or the hotspot.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "wifi"
+            },
+            "uuid": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type", "uuid"]
+        },
+        {
+          "description": "Signing in to Oxidal in a browser.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "sign_in"
+            }
+          },
+          "additionalProperties": false,
+          "required": ["type"]
+        }
+      ]
     },
     "Peaks": {
       "description": "How loud one stretch of the song is, in equal steps from 0 to 255.",
