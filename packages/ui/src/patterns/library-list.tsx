@@ -562,7 +562,10 @@ export function LibraryList({
         sortable ||
         onFavourite) && (
         // One row on a phone, moved sideways, so the list starts sooner.
-        <div className="flex flex-wrap items-center justify-between gap-2 max-sm:-mx-3 max-sm:[scrollbar-width:none] max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:px-3 max-sm:py-1 max-sm:[&>*]:shrink-0">
+        <div
+          data-slot="filter-row"
+          className="flex flex-wrap items-center justify-between gap-2 max-sm:-mx-3 max-sm:[scrollbar-width:none] max-sm:flex-nowrap max-sm:justify-start max-sm:overflow-x-auto max-sm:px-3 max-sm:py-1 max-sm:[&>*]:shrink-0"
+        >
           {filters && onFilter && (
             <SegmentedControl
               size="sm"
