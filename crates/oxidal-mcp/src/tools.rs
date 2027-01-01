@@ -1415,7 +1415,8 @@ impl Tools {
             return Err("play is off for this connection. Save without it, and the player can open the preset from Mine.".into());
         }
         let rig = self.device()?.get("rig-audio")?;
-        unsaved(&rig, args)
+        unsaved(&rig, args)?;
+        unsaved_waiting(&rig, args, |_| true)
     }
     /// The preset is saved by now, so a failure to play it is only reported.
     fn then_play(&mut self, args: &Value, mut saved: Value) -> Value {
@@ -1474,6 +1475,9 @@ impl Tools {
             self.aside.clear();
             return Ok(json!({"playing": name, "switched": "without a gap"}));
         }
+        // Without quick, the daemon keeps the changes of all but the preset that
+        // starts again from its saved version.
+        unsaved_waiting(&rig, args, |waiting| quick || waiting == revision)?;
         // The other loaded rigs stay loaded, and the one that was playing joins them.
         let mut settings = before.clone();
         let mut others = list(&before, "prepared").to_vec();
@@ -1903,6 +1907,22 @@ fn unsaved(rig: &Value, args: &Value) -> Result<(), String> {
         return Err("The playing preset has unsaved changes. Put the ones to keep in the preset with edit_preset, or ask the player whether to lose them, then send discard_unsaved.".into());
     }
     Ok(())
+}
+/// The other loaded presets can hold changes too. Once set aside, those are only
+/// in the memory of this program.
+fn unsaved_waiting(rig: &Value, args: &Value, leaves: impl Fn(&str) -> bool) -> Result<(), String> {
+    let changed: Vec<_> = list(&rig["control"], "prepared")
+        .iter()
+        .filter(|p| p["modified"] == true && leaves(text(p, "revision")))
+        .map(|p| text(p, "name"))
+        .collect();
+    if changed.is_empty() || args["discard_unsaved"] == true {
+        return Ok(());
+    }
+    Err(format!(
+        "Other loaded presets have unsaved changes: {}. This would take them out of the loaded presets, and the changes could be lost. Ask the player to save them in Oxidal first, or whether to lose them, then send discard_unsaved.",
+        changed.join(", ")
+    ))
 }
 fn revision(args: &Value) -> Result<String, String> {
     let id = text(args, "revision");
@@ -2548,6 +2568,33 @@ mod checkpoint_tests {
         assert_eq!(tools.aside, Vec::<Value>::new());
         let loaded = rig.lock().unwrap()["configured"]["prepared"].to_string();
         assert!(loaded.contains(&rev('2')) && loaded.contains(&rev('1')));
+    }
+
+    #[test]
+    fn changes_in_a_waiting_preset_are_not_set_aside_without_asking() {
+        let mut state = playing_one();
+        state["configured"]["prepared"] = json!([{"revision": rev('2'), "recall": {"edited": 1}}]);
+        state["control"]["prepared"] =
+            json!([{"revision": rev('2'), "name": "Two", "modified": true, "error": null}]);
+        let (mut tools, rig) = bank(state.clone());
+        let quick = json!({"revision": rev('3'), "quick": true});
+        let why = tools.load_preset(&quick).unwrap_err();
+        assert!(why.contains("unsaved changes: Two"), "{why}");
+        // Nothing was stopped, and an edit with play is refused before it saves.
+        assert_eq!(*rig.lock().unwrap(), state);
+        assert!(tools.may_play(&json!({"play": true})).is_err());
+        assert!(tools.may_play(&json!({"play": false})).is_ok());
+        // Without quick, the changes stay with their loaded preset.
+        tools.load_preset(&json!({"revision": rev('3')})).unwrap();
+        let loaded = rig.lock().unwrap()["configured"]["prepared"].clone();
+        assert!(
+            list(&json!({"all": loaded}), "all")
+                .contains(&json!({"revision": rev('2'), "recall": {"edited": 1}}))
+        );
+        // The player agreed to lose them.
+        *rig.lock().unwrap() = state;
+        let agreed = json!({"revision": rev('3'), "quick": true, "discard_unsaved": true});
+        assert!(tools.load_preset(&agreed).is_ok());
     }
 
     #[test]
