@@ -100,6 +100,8 @@ export const ChangePreset: StoryObj<typeof meta> = {
       { selector: '[data-block] strong' },
       { timeout: 15000 },
     );
+    // The button says 100% until the map has opened and fitted the chain.
+    await waitFor(() => expect(zoom()).not.toBe('Fit rig · 100%'));
     const before = zoom();
     await go(1);
     await expect(zoom()).toBe(before);
