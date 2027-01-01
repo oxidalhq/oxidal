@@ -43,6 +43,26 @@ A check that never finds anything proves nothing. So the test also plants known 
 
 The build uses a made-up string, so the repository carries no recording.
 
+## Presets on a development Pi
+
+```bash
+rust-script scripts/sound-check.rs "Velvet Hollow"
+```
+
+Give part of a name, several names, or the start of a revision. The command builds the test program, copies it to memory on the Pi and removes each preset's files when it is done. The program can only read the card. It loads nothing into the rig, saves nothing and makes no sound.
+
+| Option            | Use it to                                                                       |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `--recording ID`  | Play one of your own dry guitar recordings. Without it, a made-up string plays. |
+| `--start SECONDS` | Choose where five seconds of playing start in that recording                    |
+| `--prove`         | Plant the known faults in this preset too                                       |
+| `--no-build`      | Skip the build when only the presets changed                                    |
+| `--out FILE`      | Keep every reading as JSON                                                      |
+
+`OXIDAL_PI` sets another SSH target. The command ends with an error if it finds a fault, so a script can stop there.
+
+A preset takes one to two minutes. If a rig is playing, the command runs three takes at once instead of six, to leave room for it. That makes a late block less likely but cannot rule it out, so do not run it during a show.
+
 ## What it cannot tell you
 
 - **Loudness between presets.** It measures each preset at its own level. Oxidal matches loudness separately, see [levels](monitoring.md).
