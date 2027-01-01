@@ -48,6 +48,18 @@ Measured on a Raspberry Pi 5 with a captured high-gain amp, a metal riff with fo
 | Before the amp, −40 dB | 62 dB lower                           | Unchanged                                    |
 | After the amp, −14 dB  | 62 dB lower                           | The first 10 to 20 ms of two notes were lost |
 
+That recording was 5 to 10 dB louder than a guitar set by Measure strum, so do not copy its thresholds.
+
+How loud the hiss is decides whether the gate can work at all. With Threshold at −60 dB before the amp and a guitar set to a peak of −18 dBFS:
+
+| Average hiss added | Noise in the stops with the gate        |
+| ------------------ | --------------------------------------- |
+| −85 dBFS           | 38 to 54 dB lower than without the gate |
+| −75 dBFS           | No change. The gate never closes        |
+| −68 dBFS           | No change. The gate never closes        |
+
+Hiss has peaks well above its average, and the gate closes only when the peaks are 6 dB under Threshold. If nothing changes, raise Threshold in steps of 3 dB and check soft playing each time.
+
 Each guitar's profile also has a gate, before the whole rig, and a TONE3000 block has one at its input. When all the noise comes from the guitar, the gate in the guitar's profile can be enough. Use Oxidal Gate when presets or scenes need different settings, when a later block adds noise, or when the sound must stop sooner after a distorted note. Two or three gates in a row can each cut the end of a note, so check the others first.
 
 To fade notes in, use [Swell](native-swell.md). To cut steady rumble or fizz under the notes, use [Filter](native-filter.md).
