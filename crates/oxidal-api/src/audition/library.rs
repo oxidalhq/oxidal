@@ -382,9 +382,7 @@ fn copy(source: &Bundle, name: &str, scenes: &[String], request: &str) -> Result
             rows.retain(|row| scenes.iter().any(|scene| row["id"] == scene.as_str()));
         }
     }
-    let author = m.extensions.entry(AUTHOR.to_owned()).or_default();
-    author.insert("origin".into(), json!("mine"));
-    author.remove("draft");
+    m.become_owned().map_err(reason)?;
     let resources = m
         .resources
         .iter()

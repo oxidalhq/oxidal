@@ -924,12 +924,7 @@ pub(crate) fn duplicate(
         &hex[20..32]
     );
     manifest.name = name.to_owned();
-    let authoring = manifest
-        .extensions
-        .entry("urn:oxidal:authoring".into())
-        .or_default();
-    authoring.insert("origin".into(), serde_json::Value::String("mine".into()));
-    authoring.remove("draft");
+    manifest.become_owned()?;
     let bytes =
         serde_json::to_vec(&manifest).map_err(|_| Error::Invalid("Invalid preset manifest"))?;
     let payloads = manifest

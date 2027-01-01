@@ -340,6 +340,64 @@ fn factory_zero_filled_settings_are_corrected_without_changing_user_presets_or_s
 }
 
 #[test]
+fn a_copy_of_an_old_factory_sound_keeps_its_gain_and_opening_scene() {
+    let authoring = "urn:oxidal:authoring";
+    let mut value = fixture("mixed-delay");
+    let id = value["tone3000"]["instances"][0]["id"].clone();
+    let id = id.as_str().unwrap();
+    value["extensions"][NATIVE_SETTINGS_EXTENSION] = json!({"instances":{id:{
+        "input_mode":"stereo","parameters":{"osEnabled":1.0,"osFactor":0.5,
+        "inputCalibrationLevel":0.0,"pitchEnabled":0.0,"pitchWindow":0.0,
+        "calibrateInput":1.0,"targetLoudness":0.0}}}});
+    value["requiredExtensions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!(NATIVE_SETTINGS_EXTENSION));
+    value["extensions"][authoring] =
+        json!({"origin":"oxidal_example","factory_recipe":"OX-35","factory_version":1});
+    let source = parse(&value).unwrap();
+    let mut copy = source.clone();
+    copy.become_owned().unwrap();
+    assert_eq!(copy.extensions[authoring]["origin"], "mine");
+    assert_eq!(
+        copy.native_settings().unwrap(),
+        source.playback_native_settings().unwrap()
+    );
+    Manifest::parse(&copy.encode().unwrap()).unwrap();
+
+    let mut value = scene_controls_manifest();
+    let scenes = &mut value["extensions"][SCENES_EXTENSION]["scenes"];
+    scenes[0]["id"] = json!("scene-1");
+    scenes[0]["name"] = json!("Clean Break");
+    scenes[1]["id"] = json!("scene-3");
+    scenes[1]["name"] = json!("Tight Rhythm");
+    value["extensions"][authoring] =
+        json!({"origin":"oxidal_example","factory_recipe":"EXT-05","factory_version":1});
+    let source = parse(&value).unwrap();
+    let mut copy = source.clone();
+    copy.become_owned().unwrap();
+    let copy = Manifest::parse(&copy.encode().unwrap()).unwrap();
+    assert_eq!(copy.scenes().unwrap(), source.playback_scenes().unwrap());
+    assert_eq!(
+        copy.playback_scenes()
+            .unwrap()
+            .unwrap()
+            .initial_scene
+            .as_deref(),
+        Some("scene-3")
+    );
+
+    // A preset without corrections keeps its settings and scenes as they are.
+    let mut plain = parse(&fixture("mixed-delay")).unwrap();
+    let before = plain.clone();
+    plain.become_owned().unwrap();
+    plain.extensions.remove(authoring);
+    let mut before = before;
+    before.extensions.remove(authoring);
+    assert_eq!(plain, before);
+}
+
+#[test]
 fn native_instance_settings_require_explicit_support_and_complete_valid_controls() {
     let mut value = fixture("mixed-delay");
     let id = value["tone3000"]["instances"][0]["id"]

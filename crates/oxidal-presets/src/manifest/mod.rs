@@ -438,6 +438,31 @@ impl Manifest {
         }
         Ok(settings)
     }
+    /// Make this copy the player's own, with the sound that the source plays.
+    /// Corrections for old factory sounds apply only while a preset is marked as
+    /// one, so they are written into the copy before the mark changes.
+    /// @see docs/factory-collection.md
+    pub fn become_owned(&mut self) -> Result<()> {
+        if let Some(scenes) = self.playback_scenes()?
+            && self.scenes()?.as_ref() != Some(&scenes)
+        {
+            self.set_scenes(&scenes)?;
+        }
+        if self.needs_factory_gain_repair()
+            && let Some(settings) = self.playback_native_settings()?
+            && let Ok(Value::Object(settings)) = serde_json::to_value(settings)
+        {
+            self.extensions
+                .insert(NATIVE_SETTINGS_EXTENSION.into(), settings);
+        }
+        let author = self
+            .extensions
+            .entry("urn:oxidal:authoring".into())
+            .or_default();
+        author.insert("origin".into(), Value::String("mine".into()));
+        author.remove("draft");
+        Ok(())
+    }
     pub fn native_settings(&self) -> Result<Option<NativeSettingsExtension>> {
         let Some(extension) = self.extensions.get(NATIVE_SETTINGS_EXTENSION) else {
             return Ok(None);
