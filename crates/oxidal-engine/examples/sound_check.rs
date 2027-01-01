@@ -120,8 +120,9 @@ fn session(phrase: &[f32], rate: usize) -> Session {
     Session { input, parts }
 }
 
-/// The ID and name of every scene, and how long the preset fades between them.
-fn scenes(root: &Path, revision: &str) -> Result<(Vec<(String, String)>, f64), Box<dyn Error>> {
+/// The ID and name of every scene, and the fade between them in milliseconds.
+type Scenes = (Vec<(String, String)>, f64);
+fn scenes(root: &Path, revision: &str) -> Result<Scenes, Box<dyn Error>> {
     let bundle = BundleStore::new(root.join("bundles")).read(revision)?;
     let saved = bundle
         .manifest()
