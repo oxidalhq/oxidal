@@ -38,6 +38,14 @@ Division (shared with Echo): 4 bars, 2 bars, 1 bar, 1/2 dotted, 1/2, 1/4 dotted,
 | Vibrato  | 7     | Pitch moved up and down, no dry       | Sine / triangle / drifting sine             | Brightness                | 60 cents each way                    |
 | Ring     | 8     | Signal times a tone                   | Sine / square / octave-up                   | Brightness                | 0 plain, 100 ring only               |
 
+## How the controls work together
+
+- **Mix has two meanings.** Chorus, Flanger A, Phaser and Vibe blend a moving copy with the dry sound, and notches are deepest at 50. At 100 only the copy is left: Phaser and Vibe then move the pitch and have no notches.
+- **The other sounds replace the signal** and are complete from Mix 50 up. Below 50 some dry sound is mixed in.
+- **Rate limits Depth.** Above 1 Hz, Chorus sweeps less, so the pitch bends by at most about 43 cents. Vibrato reaches less than 60 cents below about 1 Hz.
+- **Ring ignores Sync.** Its Rate is the pitch of a tone; the default 0.8 gives about 200 Hz. Set `rate` yourself.
+- **Tremolo has make-up gain,** so the average level stays near the dry sound. Calculated from the code, a sine peaks about 2 dB over the dry sound at Depth 50 and 4 dB at 100.
+
 ## Signal flow
 
 ```mermaid
@@ -57,12 +65,47 @@ flowchart LR
 ## How it works
 
 - One oscillator for all modes: Mode changes keep the pulse; rate glides in 60 ms.
-- Slow values update every 16 samples; controls smoothed 30 ms.
+- Slow values update every 16 samples (32 above 50 kHz); controls smoothed 30 ms.
 - Cubic delay interpolation; feedback loops have a 20 Hz high-pass and soft limiter.
 - Mode or Shape change: second slot starts empty, input opens over 5 ms, 40 ms raised-cosine crossfade.
 - Mix: Chorus, Flanger A, Phaser, Vibe blend; other modes fully on from 50 up.
 - Vibe: lamp lag (rises faster than it falls) and steep photocell conductance.
 - Rotary: drum at 86% of horn; Fast aims at 8x (max 16 turns/s); horn lags about 1 s, drum 3.5–4.5 s.
+
+## Input level and place in the chain
+
+- Input level does not change the character, except where high Feedback reaches the soft limiter in its loop.
+- **Before a distorting amp,** Tremolo changes how hard the amp is driven, and distortion adds new harmonics over the notches of a phaser.
+- **After the cabinet,** Motion moves the finished sound. Put stereo movement here, because a mono block later removes it.
+- **Before Echo or Bloom,** repeats and tails carry the movement. After them, Motion moves the tails too.
+- **Usual choice:** Phaser and Vibe before the amp; Chorus, Rotary and Tremolo after the cabinet.
+
+## Stereo, latency, tails and scenes
+
+- No added latency. In Flanger B and C all the sound is 2.5 ms late, so blending it with a parallel dry path makes another comb filter.
+- Modes treat each side by itself, except **Rotary, which adds left and right first** and then makes its own stereo picture.
+- Stereo 180 moves the sides opposite ways; in Tremolo that is a pan. In the mono plugin Stereo does nothing.
+- There is no tail, apart from a short ring with high Feedback.
+- **A scene changes Mode or Shape:** Motion crossfades inside itself and the pulse goes on. Tests find no click, so one Motion is enough.
+- **A scene changes Fast:** the rotors take seconds to reach the new speed.
+
+## When to choose it
+
+Choose Motion for movement, width, tremolo or a rotating speaker. For a filter that follows the picking use [Wah](native-wah.md). For repeats with a little movement use [Echo](native-echo.md) with Mod. For a fixed tone change use [Filter](native-filter.md). For a steady second pitch use [Pitch](native-pitch.md).
+
+## Checking a rig
+
+| What the player notices    | Likely cause                    | Change first                      |
+| -------------------------- | ------------------------------- | --------------------------------- |
+| Phaser sounds like vibrato | Mix near 100                    | `mix` to 50                       |
+| Effect hardly there        | Low Mix or Depth                | `mix` to 50, then `depth` up      |
+| Out of tune                | Chorus or Vibrato bends too far | `depth` down, then `rate`         |
+| Strange fixed tone         | Ring: Rate is its pitch         | Set `rate`, then `depth` down     |
+| Tremolo out of time        | Sync off, or wrong Tempo        | `sync` on, set `bpm`              |
+| Amp distorts in pulses     | Tremolo is before the amp       | Move it after the cabinet         |
+| Wide sound became narrow   | Rotary sums the sides           | Put Rotary before the wide effect |
+| Ringing                    | Feedback near −100 or 100       | `feedback` toward 0               |
+| Rotary does not turn       | Shape C with Fast off           | `fast` on, or Shape A             |
 
 ## Limits
 
@@ -71,6 +114,7 @@ flowchart LR
 - Through-zero flanger delays its effect copy by 2.5 ms.
 - Sync follows Tempo, not a clock.
 - A parked rotor colours level by up to about 3 dB.
+- Tested with generated sounds. Presets with Motion ran in the Raspberry Pi [timing tests](capacity.md), which do not judge sound. No listening test is recorded here.
 
 ## Realtime
 
@@ -82,7 +126,6 @@ flowchart LR
 
 ```sh
 cargo test -p oxidal-motion
-cargo clippy -p oxidal-motion --all-targets -- -D warnings
 cargo build --release -p oxidal-motion
 cargo run --release -p oxidal-motion --example motion_bench
 oxidal-plugin-check --bundle oxidal-motion.lv2/ --sample-rate 48000 --frames 48

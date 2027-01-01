@@ -1,8 +1,6 @@
 # Oxidal Pitch
 
-Pitch shifts your signal up or down by as much as two octaves. The Rust core runs both the global input control and the LV2 effect. A pitch block can sit
-anywhere in a rig, such as on one parallel path, and not only inside a TONE3000
-preset.
+Pitch shifts your signal up or down by as much as two octaves. The same Rust core runs the LV2 block and the global Transpose control. A Pitch block can sit anywhere in a rig, such as on one parallel path.
 
 | Plugin                | URI                              |
 | --------------------- | -------------------------------- |
@@ -11,45 +9,43 @@ preset.
 
 Both are in one binary, `oxidal_pitch.so`, in the bundle `oxidal-pitch.lv2`.
 
-## Global Transpose
+## How it works
 
-Open **Transpose** beside Metronome in Rig, through **Tools** on a phone, or beside Tap in Perform. Step up or down in semitones from −12 to +12. Tap the power control to bypass and keep the interval. Reset returns to zero. Starting the device recalls the interval with the shift off.
+Pitch writes the guitar to a short memory and reads it back faster or slower. When the read point runs out of room, it jumps to a place where the wave looks alike and crossfades. The order is: read, Keep tone, Tonality, Pitch mix, Enabled fade.
 
-The live guitar passes through trim and gate, then through Transpose once before any rig paths split. A preset with its own −1 block across all paths plays two semitones lower with global −1. A parallel harmony still plays its own interval. Neither the saved preset nor export settings change.
-
-The tuner and dry DI hear physical tuning. Reamps, calibration, backing tracks and the click bypass this processor. With no audio running the selection applies to the next stream. The service shares settings through `GET` and `POST /api/v1/transpose` with `revision`, `enabled` and `semitones`. Add `smooth_chords` or `keep_tone` to turn those on. Leaving one out turns it off. Refresh after a conflict.
-
-Two switches change how the shifted guitar sounds. Both start off and are kept with the interval.
-
-- **Smooth chords** keeps chords and low strings steady. See [Smooth chords](#smooth-chords).
-- **Keep tone** puts back the brightness that a shift moves. See [Keep tone](#keep-tone).
-
-The global live window spans 1 to 18 ms, or 1 to 30 ms with Smooth chords. Its nominal midpoint is 456 frames at 48 kHz, separate from graph alignment. Smooth chords reports 240 frames, the usual delay of a pick. The delay of an individual attack varies. At zero, global processing fades out to the original samples. Existing blocks still report their configured delay when enabled at zero.
+Every frequency moves by the same ratio, so the guitar's treble moves with the notes. Chords are shifted whole. Pitch does not know the key, so a harmony is always a fixed interval.
 
 ## Block controls
 
-| Control   | Symbol       | Range                              | Default | What it does                                      |
-| --------- | ------------ | ---------------------------------- | ------- | ------------------------------------------------- |
-| Enabled   | `enabled`    | Off or on                          | On      | Off fades to the dry signal.                      |
-| Semitones | `semitones`  | −24 to +24                         | 0       | Amount of shift.                                  |
-| Step      | `step`       | Off or on                          | On      | On moves in whole semitones.                      |
-| Pitch mix | `mix`        | 0 to 1                             | 1       | Blend of dry and shifted signal, aligned in time. |
-| Tonality  | `tonality`   | 1,000 to 20,000 Hz                 | 20,000  | 20,000 Hz is off.                                 |
-| Buffer    | `window`     | 20, 30, 40, 60 ms or Smooth chords | 30 ms   | Analysis length.                                  |
-| Input     | `input_mode` | Stereo, Left or Right              | Stereo  | Which input is shifted.                           |
-| Keep tone | `keep_tone`  | 0 to 1                             | 0       | How much brightness to put back after the shift.  |
-| Glide     | `glide`      | 0 to 2,000 ms                      | 0       | Time to slide to a new interval.                  |
+| Control   | Symbol       | Range                              | Default | What it does                                                 |
+| --------- | ------------ | ---------------------------------- | ------- | ------------------------------------------------------------ |
+| Enabled   | `enabled`    | Off or on                          | On      | Off fades to the dry signal and reports no delay             |
+| Semitones | `semitones`  | −24 to +24                         | 0       | Amount of shift                                              |
+| Step      | `step`       | Off or on                          | On      | On rounds to whole semitones. Turn it off for fine detuning  |
+| Pitch mix | `mix`        | 0 to 1                             | 1       | Blend of dry and shifted signal. 1 is shifted only           |
+| Tonality  | `tonality`   | 1,000 to 20,000 Hz                 | 20,000  | Above this frequency the dry sound is kept. 20,000 Hz is off |
+| Buffer    | `window`     | 20, 30, 40, 60 ms or Smooth chords | 30 ms   | How far back it may look for a clean jump                    |
+| Input     | `input_mode` | Stereo, Left or Right              | Stereo  | Left or Right sends that one side to both outputs            |
+| Keep tone | `keep_tone`  | 0 to 1                             | 0       | How much brightness to put back after the shift              |
+| Glide     | `glide`      | 0 to 2,000 ms                      | 0       | Time to slide to a new interval                              |
 
 Presets saved before Keep tone and Glide existed load with both off and sound the same.
 
-The plugin reports its latency on the `latency` port. Oxidal uses that figure
-to line up parallel paths around a Pitch block.
+- **Buffer:** Smooth chords is the first choice for chords, low strings and downward shifts. 40 and 60 ms look further back, report more delay and can answer a pick later.
+- **Pitch mix:** the dry part is delayed by only 1 to 2 ms, while the shifted part moves between that and the full Buffer. A pick can arrive twice. For a tight blend, use Smooth chords or a parallel path.
+- **Glide** slides evenly in semitones. Turning the block on starts at the chosen interval without a slide. For a slide through the notes between semitones, Step can stay on.
+
+## Delay
+
+The block reports 11 ms with the 20 ms Buffer, 16 ms with 30, 21 ms with 40, 31 ms with 60 and 5 ms with Smooth chords.
+
+Oxidal uses this figure to line up parallel paths, so other paths wait for Pitch. The real delay of each note varies around it. Delays of Pitch blocks in a row add up. An enabled block at 0 semitones still reports its delay, so turn Enabled off in the saved preset or remove the block when it is unused.
 
 ## Smooth chords
 
-A shifter reads the guitar faster or slower than it arrives and jumps back into step where the wave repeats. An E power chord repeats every 24 ms, so an 18 ms window never finds a clean place to jump. Smooth chords looks across 30 ms. It also hears a new pick over ringing notes and moves to it at once, even in the middle of a jump.
+An E power chord repeats every 24 ms, so an 18 ms window never finds a clean place to jump. Smooth chords looks across 30 ms. It also hears a new pick over ringing notes and moves to it at once.
 
-Measured at 48 kHz with synthetic strings. Clean is the level of the wanted notes above everything else. Pick delay is the middle result over 40 picks on ringing notes.
+Measured at 48 kHz with synthetic strings. Clean is the level of the wanted notes above everything else. Pick delay is the middle result over 40 picks on ringing notes. **Live** is the 18 ms window of global Transpose; a block does not offer it.
 
 | Shift | Power chord, live | 30 ms   | Smooth chords | Pick delay, live | 30 ms   | Smooth chords |
 | ----- | ----------------- | ------- | ------------- | ---------------- | ------- | ------------- |
@@ -60,11 +56,11 @@ Measured at 48 kHz with synthetic strings. Clean is the level of the wanted note
 | +2    | 4.8 dB            | 27.9 dB | 27.4 dB       | 7.6 ms           | 13.7 ms | 6.2 ms        |
 | +5    | 4.5 dB            | 21.6 dB | 21.6 dB       | 7.4 ms           | 11.0 ms | 9.2 ms        |
 
-Use the plain live window for single notes shifted up by more than two semitones, where it answers a few milliseconds sooner. It also follows fast vibrato slightly more closely, by up to 6 cents on a held A. Smooth chords reports 5 ms to the graph, so a parallel dry path lines up with the picks. Held notes move between 1 and 30 ms behind. Dense open chords still waver at large shifts with any setting.
+In global Transpose, leave Smooth chords off for single notes shifted up by more than two semitones, where the live window answers a few milliseconds sooner. Dense open chords still waver at large shifts with any setting.
 
 ## Keep tone
 
-Shifting down makes a guitar duller and shifting up makes it thinner, because its treble moves with the notes. Keep tone moves the treble back above about 2 kHz. Across seven dry guitar recordings the average difference from the original tone, from 500 Hz to 8 kHz, changed as follows.
+Shifting down makes a guitar duller and shifting up makes it thinner. Keep tone moves the treble back above about 2 kHz. Across seven dry guitar recordings the average difference from the original tone, from 500 Hz to 8 kHz, changed as follows.
 
 | Shift | Off     | On     |
 | ----- | ------- | ------ |
@@ -77,17 +73,62 @@ Shifting down makes a guitar duller and shifting up makes it thinner, because it
 
 It stops at one octave of correction and raises hiss along with the treble when tuning down.
 
-## Glide
+## Input level and place in the chain
 
-Glide slides evenly in semitones from the current interval to the next. Set it above zero, then change Semitones by hand or from a mapped controller for dives and steps. Scenes cannot change Semitones, because Pitch reports a delay. Turning the block on starts at the chosen interval without a slide.
+- Level hardly matters. With Smooth chords, a very faint pick may not be caught early.
+- **Before drive and the amp:** the normal place. The amp receives notes that are already shifted.
+- **After the amp or cabinet:** the tone of the amp and speaker moves with the notes.
+- **Before delay and reverb:** after them, tails and repeats are shifted too.
+
+## Mono, stereo and scenes
+
+- Stereo finds its jumps from both sides together, so the image stays in step. Sides with opposite polarity cancel in that search.
+- There is no tail. Enabled, Pitch mix, Tonality and Keep tone fade over 25 ms.
+- **Scenes cannot change any Pitch control**, because Pitch reports a delay. Use a bypass target, or put Pitch on its own path and change the path's level. To change Semitones live, move the control by hand or map a controller.
+- While a rig plays, an edit that changes the reported delay is refused. That covers Buffer and Enabled, so choose them when you build the preset.
+
+## When to choose it
+
+- **Choose the block** for a harmony, an octave layer, a detuned double, or one preset in another tuning.
+- **Choose global Transpose instead** to retune every preset.
+- **Choose [Oxidal Motion](native-motion.md) instead** for chorus or vibrato, which add no reported delay.
+- **Choose [Oxidal Bloom](native-bloom.md) in Shimmer mode instead** for pitch that climbs in a reverb tail.
+
+## Checking a rig
+
+| What the player notices       | Likely cause                                 | Change first                       |
+| ----------------------------- | -------------------------------------------- | ---------------------------------- |
+| Chords or low strings warble  | Buffer is too short for the wave to repeat   | Buffer to Smooth chords            |
+| Playing feels late            | Pick delay, or several Pitch blocks in a row | Buffer to Smooth chords            |
+| Picks sound doubled           | Dry and shifted parts arrive apart           | Pitch mix to 1, or a parallel path |
+| Dull when tuned down          | Treble moved down with the notes             | Keep tone up                       |
+| Hiss when tuned down          | Keep tone raises the treble                  | Keep tone down                     |
+| Notes jump, not slide         | Glide is 0                                   | Glide up                           |
+| Harmony has wrong notes       | The interval is fixed, not in a key          | Semitones                          |
+| Every rig is in the wrong key | Global Transpose is on                       | Transpose off                      |
+
+## Global Transpose
+
+Open **Transpose** beside Metronome in Rig, through **Tools** on a phone, or beside Tap in Perform. It runs from −12 to +12 semitones. The power control bypasses it and keeps the interval. Starting the device recalls the interval with the shift off.
+
+- The live guitar passes trim and gate, then Transpose once, before any paths split. It adds to a preset's own Pitch blocks and changes no saved preset or export setting.
+- The tuner and dry DI hear physical tuning. Reamps, calibration, backing tracks and the click are not shifted.
+- **Smooth chords** and **Keep tone** are switches here. Both start off and are kept with the interval.
+- `GET` and `POST /api/v1/transpose` use `revision`, `enabled` and `semitones`, with optional `smooth_chords` and `keep_tone`. Leaving one of those two out turns it off. Refresh after a conflict.
+- Its middle delay is 9.5 ms, or 5 ms with Smooth chords, separate from the rig's own alignment. At zero it fades out to the original samples.
+
+## Limits
+
+- Results above come from synthetic strings and recordings. This page has no record of a listening check or a hardware latency measurement.
+- It supports 44.1 to 192 kHz.
 
 ## Engine and comparison
 
-The [Rust core](../crates/oxidal-pitch-core/REFERENCES.md) ports the MIT TONE3000 v0.0.14 engine. The [Rust adapter](../crates/oxidal-pitch/NOTICE) preserves the original port order, including Mix at index 9 for mono and 11 for stereo. Native TONE3000 presets retain their own implementation.
+The [Rust core](../crates/oxidal-pitch-core/REFERENCES.md) ports the MIT TONE3000 v0.0.14 engine. Smooth chords, Keep tone and Glide are Oxidal's additions. The [Rust adapter](../crates/oxidal-pitch/NOTICE) keeps the original port order. Native TONE3000 presets retain their own implementation. Sources: [`crates/oxidal-pitch/REFERENCES.md`](../crates/oxidal-pitch/REFERENCES.md).
 
-Run `cargo test --locked -p oxidal-pitch-core` and `cargo build --locked --release -p oxidal-pitch`. Linux packages install the Rust library as `oxidal_pitch.so` with the LV2 descriptions and notices. For an older appliance, refresh the development helper before installing the changed bundle.
+Run `cargo test --locked -p oxidal-pitch-core` and `cargo build --locked --release -p oxidal-pitch`. For an older appliance, refresh the development helper before installing the changed bundle.
 
-For a numerical comparison prepare the pinned checkouts with `native/tone3000/build.py`. On macOS substitute `.dylib` for the Rust library suffix.
+An optional build compares the port with the original engine for the four original Buffer choices, with a largest sample error of 0.0001. Prepare the pinned checkouts with `native/tone3000/build.py`. On macOS use `.dylib`. Omit the Rust option to check the original wrapper alone.
 
 ```sh
 cmake -S native/pitch -B build/pitch -DCMAKE_BUILD_TYPE=Release \
@@ -97,5 +138,3 @@ cmake -S native/pitch -B build/pitch -DCMAKE_BUILD_TYPE=Release \
 cmake --build build/pitch
 ctest --test-dir build/pitch --output-on-failure
 ```
-
-The optional comparison compiles the original engine independently. It covers the four original Buffer choices. It checks a maximum absolute sample error of 0.0001, exact latency reports, mono, stereo, serial instances, bypass and changes to controls and buffer sizes. Omit the Rust option in a separate build directory to check the original wrapper sample for sample.

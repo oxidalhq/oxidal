@@ -24,13 +24,13 @@ A recipe is `before` → `paths` side by side → `after`. Inside any chain a bl
 
 ## Which way to change a sound between scenes
 
-| Need                                      | Use                                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------- |
-| Same amp, pedals on and off               | One straight chain and `off`. Least CPU, like a pedalboard            |
-| A different amp or a very different sound | `paths` and `mix`. The tail of the old path can ring on               |
-| A little more delay, faster tremolo       | `set`. Smooth knobs glide                                             |
-| Change an effect's mode                   | Two copies in two paths. A mode steps, so it can click while sounding |
-| Blend two amps by scene                   | `mix` with both, or a `parallel` block and `blend`                    |
+| Need                                      | Use                                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Same amp, pedals on and off               | One straight chain and `off`. Least CPU, like a pedalboard                                                   |
+| A different amp or a very different sound | `paths` and `mix`. Echo and reverb in the old path fade out with it, so put them in `after` to let them ring |
+| A little more delay, faster tremolo       | `set`. Smooth knobs glide                                                                                    |
+| Change an effect's mode                   | `set`. Oxidal's Echo, Motion, Bloom and Moment fade between modes by themselves. Another effect may click    |
+| Blend two amps by scene                   | `mix` with both, or a `parallel` block and `blend`                                                           |
 
 ## Pedalboard: one chain, blocks on and off
 

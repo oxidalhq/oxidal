@@ -1,10 +1,30 @@
 # Oxidal Sustain (LV2)
 
-Oxidal's own sustainer: with On, each single note holds a steady level until you mute or play the next; a chord is held whole. Safe Rust ([REFERENCES.md](../crates/oxidal-sustain/REFERENCES.md)).
+Oxidal's own sustainer. With On, each single note holds a steady level until you mute it or play the next. A chord is held whole. It is safe Rust ([REFERENCES.md](../crates/oxidal-sustain/REFERENCES.md)).
 
 - **Plugins:** `urn:oxidal:plugin:sustain#mono`, `urn:oxidal:plugin:sustain#stereo`.
-- **Bundle:** `oxidal-sustain.lv2`, one binary `oxidal_sustain.so`; latency 0. Place before drive and amp blocks.
-- **Stereo:** listens to the input sum, keeps dry in stereo, adds the same note to both sides.
+- **Bundle:** `oxidal-sustain.lv2`, one binary `oxidal_sustain.so`; latency 0.
+- **Place:** before drive and amp blocks.
+
+## How it works
+
+```mermaid
+flowchart LR
+  In --> Listen[Listen: pick, mute, pitch]
+  In --> Lift[Lift the real string]
+  Listen -->|one note| Driver[Driver: loop tuned to the note]
+  Listen -->|no single pitch| Chord[Chord hold]
+  Driver --> Tone[Tone, Level]
+  Chord --> Tone
+  Lift --> Sum
+  Tone --> Sum --> Out
+```
+
+1. **Lift** slowly raises the real string as it fades, by 12 dB at most with Drive 0 and 3 dB with Drive 100.
+2. **Driver** fills what the string no longer gives. It feeds the guitar's own waveform round a loop one note-period long.
+3. **Chord hold** takes over when no single pitch is found about 200 ms after the pick. It takes one 170 ms snapshot and plays up to 32 steady tones from it.
+
+With Dry on, the pick itself passes untouched. A new pick fades the old voice in 40 ms, and a mute fades it in 80 ms.
 
 ## Controls
 
@@ -13,22 +33,16 @@ Oxidal's own sustainer: with On, each single note holds a steady level until you
 | On          | `on`          | off / on                              | on      | Off is exact pass-through; 30 ms fade                     |
 | Mode        | `mode`        | Normal, Harmonic, Mix                 | Normal  | What the note settles on; 40 ms crossover                 |
 | Harmonic    | `harmonic`    | Octave, Octave and fifth, Two octaves | Octave  | Harmonic for Harmonic and Mix                             |
-| Drive       | `drive`       | 0–100%                                | 65%     | Held level (−9 dB at 0, equal at 100) and fill-in speed   |
-| Bloom       | `bloom`       | 100 ms–10 s                           | 2 s     | Time to reach the harmonic, log (Mix only)                |
-| Sensitivity | `sensitivity` | 0–100%                                | 50%     | How readily a mute or pick is recognised (see below)      |
-| Tone        | `tone`        | 0–100%                                | 60%     | Low-pass 400 Hz–8 kHz (2.4 kHz at 60)                     |
-| Level       | `level`       | −24…+6 dB                             | 0 dB    | Volume of everything added                                |
+| Drive       | `drive`       | 0–100%                                | 65%     | Held level and how soon the Driver fills in               |
+| Bloom       | `bloom`       | 100 ms–10 s                           | 2 s     | Time to reach the harmonic (Mix only)                     |
+| Sensitivity | `sensitivity` | 0–100%                                | 50%     | How readily a pick or mute is recognised                  |
+| Tone        | `tone`        | 0–100%                                | 60%     | Low-pass on the added sound, 400 Hz–8 kHz (2.4 kHz at 60) |
+| Level       | `level`       | −24…+6 dB                             | 0 dB    | Volume of everything added, Lift included                 |
 | Dry         | `dry`         | off / on                              | on      | Off: only the sustained note, swelling in after each pick |
 
-## Modes
-
-| Mode     | What it does                                                         |
-| -------- | -------------------------------------------------------------------- |
-| Normal   | Sustains the note at its own pitch                                   |
-| Harmonic | Sustains the chosen harmonic; above 4.2 kHz a lower one is used      |
-| Mix      | Starts as Normal, blooms into the harmonic over Bloom, like feedback |
-
-Sensitivity thresholds (a slower level fall than the mute figure is a natural decay and is sustained):
+- **Drive** holds a note 9 dB below its picked level at 0, 3 dB below at 65 and equal at 100. It follows how hard each note was picked. It is not distortion.
+- **Modes:** Normal keeps the note's own pitch. Harmonic goes to the chosen harmonic. Mix starts as Normal and grows into the harmonic, like feedback. Above 4.2 kHz a lower harmonic is used.
+- **Mode, Harmonic and Bloom do nothing to a held chord.**
 
 | Sensitivity | Pick reaches | Pick jumps above ringing | Mute: fall faster than |
 | ----------- | ------------ | ------------------------ | ---------------------- |
@@ -36,54 +50,59 @@ Sensitivity thresholds (a slower level fall than the mute figure is a natural de
 | 50          | −45 dBFS     | 7.5 dB                   | 53 dB/s                |
 | 100         | −60 dBFS     | 3 dB                     | 27 dB/s                |
 
-## Signal flow
+A slower fall counts as natural decay, so the note is held.
 
-```mermaid
-flowchart LR
-  In --> HP[Input high-pass]
-  HP --> Lev[Fast and slow level followers]
-  HP --> Pit[Pitch reader]
-  Lev --> Ctl[Pick, mute and voice control]
-  Pit --> Ctl
-  HP -->|excitation| Drv[Driver loops]
-  HP --> Cap[Chord capture and hold]
-  Ctl --> Drv
-  Ctl --> Cap
-  Drv --> Tone[Tone low-pass, gate, Level]
-  Cap --> Tone
-  Lev -->|target| Lift[Lift gain on dry]
-  In --> Lift
-  Lift --> Sum
-  Tone --> Sum --> Out
-```
+## Input level and place in the chain
 
-## How it works
+The pick level in the table is absolute. A quiet guitar needs more Sensitivity. Once a note has started, its pitch is followed down to a faint level.
 
-- Pitch: cumulative mean normalised difference on an 8 kHz copy, a reading every 10 ms; three agreeing readings confirm a note.
-- Pitch tracking continues at low level (own AGC up to +60 dB), so bends and vibrato are followed while the string rings, about 30–45 ms behind.
-- Octave-class jumps must persist 150 ms; the last pitch is held only when the string is lost in noise (300 ms without a reading 13 dB above noise).
-- Lift: slow gain, at most 12 dB (Drive 0) to 3 dB (Drive 100), fading near the noise floor.
-- Driver: period-long feedback delay line fed by the string; loop gain tops up to the held level; length follows each reading.
-- Harmonic loop is tuned to the chosen harmonic and follows the bend in proportion, so the harmonic follows the bend.
-- Chord hold: no pitch about 200 ms after a pick triggers 170 ms spectrum capture, up to 32 partials played as steady sinusoids.
-- New pick fades the old voice in 40 ms; mute fades in 80 ms; Mode and Harmonic do not affect a held chord.
+- **Before drive and the amp:** the recommended place, and the one the factory sounds built around Sustain use. Picks, mutes and single pitches are clearest here, and the held note keeps driving the amp.
+- **After the amp:** not refused, and one test holds a clipped single note. But distortion flattens picks, raises noise and blurs chords. The added sound also passes Tone, 8 kHz at most, and a chord is rebuilt from tones up to 5 kHz.
+- **After delay or reverb:** avoid it. Repeats and tails look like new notes or a note that has not been muted.
+- **With [Oxidal Wah](native-wah.md) in Touch:** put Wah first, so it hears the picking.
+
+## Mono, stereo, delay and scenes
+
+- Stereo listens to the average of both sides, keeps the dry sound in stereo and adds the same note to both. Sides with opposite polarity cancel in what it hears.
+- No latency is added. A bend is followed a little late; the tests allow up to 60 ms.
+- The held note is the tail. It lasts until a mute, a new pick, or On is switched off.
+- Every control can change with a scene while a note is held, and tests check that none of them clicks. Switch On for a lead scene. Switching it off forgets the note after 30 ms. Switching it on while a string rings picks that string up.
+
+## When to choose it
+
+- **Choose it** for singing leads, feedback-like notes, and long chords under a clean sound.
+- **Choose [Oxidal Hold](native-hold.md) instead** to freeze a chord on purpose and play over it. Sustain drops its chord at the next pick.
+- **Choose [Oxidal Swell](native-swell.md) instead** to hide the pick without holding the note.
+- **Choose a compressor instead** for mild evening out with a natural fade.
+
+## Checking a rig
+
+| What the player notices           | Likely cause                              | Change first                            |
+| --------------------------------- | ----------------------------------------- | --------------------------------------- |
+| Notes are not held                | Picks are too quiet or too close in level | Sensitivity up                          |
+| Muted notes keep sounding         | The mute falls too slowly to count        | Sensitivity up, or mute faster          |
+| Notes cut off by themselves       | A fast fade counts as a mute              | Sensitivity down                        |
+| Every small touch restarts it     | Small jumps count as picks                | Sensitivity down                        |
+| Held note is dull beside the pick | Tone cuts the added sound                 | Tone up                                 |
+| Held note is too loud or too soft | Held level does not suit the part         | Drive, then Level                       |
+| Hiss swells up after a note       | Lift raises the fading signal             | Drive up, which lowers the Lift ceiling |
+| Double stops hold oddly           | One pitch was found for two notes         | Play them cleaner, or use Hold          |
+| The sound stays on one chord      | Chord hold is a snapshot                  | Pick again, or On off                   |
 
 ## Limits
 
-- Follows the fretting hand only while the string moves.
-- A dead string's mute is inaudible; a slow volume fade is held.
-- One note at a time: chord hold is a snapshot, starts about 250 ms after the strum, does not follow bends.
-- Notes under about 70 ms end before pitch is known; the Driver stays out.
-- A held note is steadier than a real string; high notes near-pure within 10 s.
-- Weak fundamentals may read an octave high; loud steady noise is sustained.
+- It follows the fretting hand only while the string still sounds. After that the last pitch is held.
+- Muting a string that has already died cannot be heard, and turning the guitar down slowly does not stop the note. Use On.
+- Chord hold starts about 250 ms after the strum and does not follow bends.
+- Notes shorter than about 70 ms end before their pitch is known, so the Driver stays out.
+- A weak fundamental may read an octave high. Loud steady noise can be lifted or held.
+- A held note is steadier than a real string, and its high overtones fade first.
+- Tests use synthetic plucked strings. This page has no record of a listening check or a hardware measurement.
 
-## Realtime
+## Technical details
 
-- Memory 0.3 MB at 48 kHz, 0.5 MB at 96 kHz, allocated at creation; no `unsafe`, no panic path.
-- Dry never delayed; analysis spread across samples (chord passes every 64).
-- Decisions tied to sample count: block size never changes output.
-
-## Build, test and qualify
+- **Pitch:** a reading every 10 ms on an 8 kHz copy. Three readings must agree before a note starts. An octave-like jump must last 150 ms.
+- **Realtime:** memory is allocated at creation, analysis is spread across samples, and block size never changes the output.
 
 ```sh
 cargo test -p oxidal-sustain
@@ -92,4 +111,4 @@ cargo run --release -p oxidal-sustain --example sustain_bench
 oxidal-plugin-check --bundle oxidal-sustain.lv2/ --sample-rate 48000 --frames 48
 ```
 
-Tests use synthetic plucked strings to check hold level and pitch for a minute, bend following, mutes, new notes, harmonics, chords, Off bit-exactness, the shared effect rules and the control table against `lv2/sustain.ttl`. The harness ([LV2 host](lv2.md#checking-a-pack)) should report both plugins `usable` with `latency_frames` 0. See also [Oxidal's own effects](native-effects.md).
+The [LV2 test tool](lv2.md#checking-a-pack) should report both plugins `usable` with `latency_frames` 0. See also [Oxidal's own effects](native-effects.md).
