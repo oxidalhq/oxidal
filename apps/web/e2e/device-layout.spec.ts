@@ -345,6 +345,31 @@ test('device portrait and landscape keep controls accessible and preserve a rota
   }
 });
 
+// E-paper tablets run browsers years behind a phone's. Without this function
+// every reading failed there, and the app said the connection was lost.
+test('device portrait: an older browser without AbortSignal.any reads the meters', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(AbortSignal, 'any');
+  });
+  const readings: number[] = [];
+  page.on('response', (response) => {
+    if (new URL(response.url()).pathname === '/api/v1/monitor')
+      readings.push(response.status());
+  });
+  await page.reload();
+  expect(await page.evaluate(() => 'any' in AbortSignal)).toBe(false);
+  await expect(
+    page
+      .locator('[aria-label="DSP and system resources"][data-connected="true"]')
+      .first(),
+  ).toBeAttached();
+  await expect.poll(() => readings.length).toBeGreaterThan(2);
+  expect(new Set(readings)).toEqual(new Set([200]));
+  await expect(page.getByText('Connection lost')).toHaveCount(0);
+});
+
 test('folding and unfolding preserves the active draft without reloading', async ({
   page,
 }, testInfo) => {

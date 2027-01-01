@@ -536,9 +536,9 @@ const monitoringValidator = ajv.compile<Monitoring>({
 });
 export async function monitoring(signal?: AbortSignal): Promise<Monitoring> {
   const response = await fetch('/api/v1/monitor', {
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(4000)])
-      : AbortSignal.timeout(4000),
+    // A caller's signal carries its own deadline. AbortSignal.any() would join
+    // the two, but the browsers on e-paper tablets are too old to have it.
+    signal: signal ?? AbortSignal.timeout(4000),
     cache: 'no-store',
   });
   const body: unknown = await response.json();
