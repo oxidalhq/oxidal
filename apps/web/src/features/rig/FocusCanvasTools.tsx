@@ -6,7 +6,10 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@oxidal/design-system/components/button';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
-import { CompactRig } from '@oxidal/design-system/patterns/compact-rig';
+import {
+  CompactRig,
+  type RigNotice,
+} from '@oxidal/design-system/patterns/compact-rig';
 import { ZenButton } from '@oxidal/design-system/patterns/dock-zones';
 import { BlockStyleMenu } from '@oxidal/design-system/widgets/block-style-menu';
 import { FocusZoom } from '@oxidal/design-system/widgets/focus-zoom';
@@ -16,7 +19,9 @@ import { requestScreen } from '../../screenNavigation';
 
 export function PhoneMeters({
   show,
+  notice,
 }: {
+  notice?: RigNotice;
   show: (side: 'input' | 'output') => void;
 }) {
   const data = useResource();
@@ -24,6 +29,7 @@ export function PhoneMeters({
   return (
     <CompactRig
       className="focus-peaks"
+      notice={notice}
       input={data?.levels?.input}
       output={data?.levels?.output}
       cpu={data?.readings.cpu}

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
+import { CaretRight, Warning } from '@phosphor-icons/react';
+
 import './compact-rig.css';
 import { rigLevel } from './rig-figures';
 
@@ -11,6 +13,9 @@ function peak(channels?: (number | null)[] | null) {
   );
   return values?.length ? rigLevel(Math.max(...values)) : '—';
 }
+
+/** One line under the readings: a hint, or a problem that a tap can fix. */
+export type RigNotice = { text: string; onFix?: () => void };
 
 /** @see docs/interface.md */
 export function CompactRig({
@@ -23,6 +28,7 @@ export function CompactRig({
   guitar,
   processing,
   levels,
+  notice,
 }: {
   className: string;
   input?: (number | null)[] | null;
@@ -33,6 +39,7 @@ export function CompactRig({
   guitar: () => void;
   processing: () => void;
   levels: () => void;
+  notice?: RigNotice;
 }) {
   return (
     <div
@@ -50,6 +57,19 @@ export function CompactRig({
       <button type="button" title="Output and guitar" onClick={levels}>
         OUT {muted ? 'Muted' : peak(output)}
       </button>
+      {notice && (
+        <div className="compact-rig-notice" role="status">
+          {notice.onFix ? (
+            <button type="button" onClick={notice.onFix}>
+              <Warning weight="fill" aria-hidden="true" />
+              {notice.text}
+              <CaretRight aria-hidden="true" />
+            </button>
+          ) : (
+            notice.text
+          )}
+        </div>
+      )}
     </div>
   );
 }

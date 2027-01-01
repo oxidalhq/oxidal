@@ -7,6 +7,7 @@
   position: absolute;
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 2px;
   font: 500 clamp(10px, 2.8vw, 12px) var(--font-mono);
@@ -21,7 +22,32 @@
   pointer-events: auto;
   cursor: pointer;
 }
-.compact-rig button:nth-child(2) {
-  display: grid;
-  line-height: 1.4;
+/* One line, level with IN and OUT. */
+.compact-rig > button:nth-child(2) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1ch;
+  white-space: nowrap;
+}
+/* A hint, or a problem with its fix, across the line below. */
+.compact-rig-notice {
+  display: flex;
+  flex: 1 0 100%;
+  justify-content: center;
+  padding-bottom: 8px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.compact-rig-notice:has(> button) {
+  padding-bottom: 0;
+}
+.compact-rig-notice > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-inline: 8px;
+  color: var(--destructive);
+  font-weight: 600;
 }

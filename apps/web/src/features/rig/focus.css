@@ -258,7 +258,8 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 .focus-rig:has([data-card='full']) .focus-bank-news {
   top: 146px;
 }
-.focus-rig:has(.focus-bank-news) :is(.focus-branches, .focus-notes) {
+.focus-rig:has(.focus-bank-news, .compact-rig-notice)
+  :is(.focus-branches, .focus-notes) {
   margin-top: 40px;
 }
 /* The Notes button in Tree sits below the card and the level readings. With a

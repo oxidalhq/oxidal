@@ -22,8 +22,6 @@ import { processingFigures } from '@oxidal/design-system/patterns/rig-processing
 import {
   type AudioState,
   midiDevices,
-  type MidiMap,
-  midiMap,
   previewLevel,
   type RigAudioState,
 } from '../../api';
@@ -50,7 +48,8 @@ import {
   useTone3000Blocks,
 } from './rigLoad';
 import { shortPort } from './shortPort';
-import { useBankControllers, useBankOrder } from './useBankControllers';
+import { useAutoScene } from './useAutoScene';
+import { useBankOrder } from './useBankControllers';
 import type { RigViewProps } from './useMixedRigSession';
 import { usePerformanceEditor } from './usePerformanceEditor';
 
@@ -121,48 +120,6 @@ function useMidiMessage(midi: RigMidi | undefined) {
     return () => clearTimeout(t);
   }, [midi?.events, midi?.last]);
   return shown;
-}
-
-function useAutoScene(control?: RigAudioState['control']) {
-  const session = control?.session;
-  const mapped = !!control?.midi?.input_ports?.length;
-  const [mapping, setMapping] = useState<MidiMap>();
-  const controllers = useBankControllers(mapped ? mapping : undefined, control);
-  useEffect(() => {
-    if (!mapped) return;
-    let request = 0;
-    function refresh() {
-      const current = ++request;
-      void midiMap()
-        .then((map) => {
-          if (current === request) setMapping(map);
-        })
-        .catch(() => {
-          if (current === request) setMapping(undefined);
-        });
-    }
-    refresh();
-    window.addEventListener('oxidal-bank-change', refresh);
-    window.addEventListener('focus', refresh);
-    return () => {
-      request++;
-      window.removeEventListener('oxidal-bank-change', refresh);
-      window.removeEventListener('focus', refresh);
-    };
-  }, [session, mapped]);
-  const automatic = controllers.filter((c) => c.autoScene);
-  const active = automatic.find((c) => c.autoScene !== 'Rigs') ?? automatic[0];
-  return active?.autoScene
-    ? {
-        value:
-          controllers.length > 1
-            ? `${active.source + 1}·${active.autoScene}`
-            : active.autoScene,
-        title: automatic
-          .map((c) => [c.label, c.hint].filter(Boolean).join('. '))
-          .join(' · '),
-      }
-    : undefined;
 }
 
 /** Input and system readings on the left, output and signal health on the right.

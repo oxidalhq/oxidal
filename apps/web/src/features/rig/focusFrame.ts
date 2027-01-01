@@ -24,8 +24,16 @@ export function focusFrame(focus?: FocusMap) {
   // The bar above the rig while a block's panel is open.
   const editorTop = phone ? 158 : 128;
   return {
-    // An upright phone's now playing card has one more line than the scene bar.
-    insetTop: phone && !tab && window.innerWidth <= 480 ? 206 : editorTop,
+    // With no panel open there is room to keep clear of the line under the
+    // readings too, such as "MIDI not connected". It comes and goes, and the
+    // chain must not move with it. An upright phone's now playing card has one
+    // more line than the scene bar.
+    insetTop:
+      phone && !tab && window.innerHeight > 600
+        ? window.innerWidth <= 480
+          ? 254
+          : 206
+        : editorTop,
     frame: {
       right: docked && tab ? 388 : 0,
       editorBottom,

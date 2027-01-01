@@ -391,6 +391,11 @@ In Focus, **Scenes** lists every scene, then what you can do with them:
 
 **Gapless Bank** sits below them and holds your other loaded rigs.
 
+With Auto Scene, one footswitch picks a scene and then returns to rigs. The Rig
+says what the next press does, such as **Press C again for rigs**: beside the
+output meter on a wide screen, and under the level readings on a phone. A phone
+also says **MIDI not connected** there. Tap it to open the MIDI settings.
+
 Other loaded presets are shown with their state:
 
 | State          | Meaning                                       |

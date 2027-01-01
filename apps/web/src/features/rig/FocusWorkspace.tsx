@@ -39,6 +39,7 @@ import { FocusPanel } from './FocusPanel';
 import { FocusTools } from './FocusTools';
 import { rigBusy, rigLocked } from './mixedRigViewModel';
 import { SplitControls } from './RigChainSurface';
+import { usePhoneNotice } from './useAutoScene';
 import type { FocusView, Placement } from './useFocusView';
 import type { RigViewProps } from './useMixedRigSession';
 
@@ -99,6 +100,8 @@ export function FocusWorkspace({
   // While a preset loads, the card over the map gives the bank's progress.
   const news = !!bankAlert(useBankProgress(vm.state));
   const bankNews = news && !vm.performSwitching;
+  const notice = usePhoneNotice(vm.state);
+  const bankReading = news && vm.performSwitching ? null : barTrail;
   const historyBlocked = waiting || !rig.connected || !!vm.draftCount;
   const map = chainView === 'map';
   const label =
@@ -290,9 +293,13 @@ export function FocusWorkspace({
           </div>
         )
       )}
-      {f.phone && <PhoneMeters show={f.show} />}
+      {f.phone && (
+        <PhoneMeters show={f.show} notice={bankNews ? undefined : notice} />
+      )}
       {/* A phone's toolbar has no room for the words. */}
-      {f.phone && bankNews && <div className="focus-bank-news">{barTrail}</div>}
+      {f.phone && bankNews && (
+        <div className="focus-bank-news">{bankReading}</div>
+      )}
       {!vm.performSwitching &&
       !(rig.performing && vm.running) &&
       (!rig.connected || rig.readOffline) ? (
@@ -435,7 +442,7 @@ export function FocusWorkspace({
             controls={vm.state.control?.controls}
           />
           {/* A bank that loads or did not load is news: keep it in sight. */}
-          {(!narrow || (bankNews && !f.phone)) && barTrail}
+          {(!narrow || (bankNews && !f.phone)) && bankReading}
         </div>
         <FocusCanvasTools
           onScenes={open ? () => f.show('scenes') : undefined}
@@ -479,7 +486,7 @@ export function FocusWorkspace({
                 )}
                 {changes}
                 <SplitControls rig={rig} vm={vm} />
-                {narrow && !bankNews && barTrail}
+                {narrow && !bankNews && bankReading}
                 {barCentre}
               </PopoverContent>
             </Popover>
