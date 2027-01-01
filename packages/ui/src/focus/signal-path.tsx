@@ -9,7 +9,7 @@ import { glyphForBlock } from '../lib/block-glyphs';
 import type { ChainCanvasControl } from '../lib/chain-canvas-control';
 import type { GraphEdge } from '../lib/chain-graph';
 import { focusGraph, type Offsets } from '../lib/focus-graph';
-import { blockGear, gearHalf } from '../lib/gear';
+import { blockGear, gearHalf, gearNameRoom } from '../lib/gear';
 import { oxidalEffectId } from '../lib/oxidal-art';
 import { BUNDLED_EFFECTS, OXIDAL_EFFECTS } from '../lib/oxidal-effects';
 import { edgeKey, type RouteAt, routeGraph } from '../lib/route-graph';
@@ -96,7 +96,11 @@ export function SignalPath({
       nodes: mapped.graph.nodes.map((n) => {
         const block = scale ? blocks.get(n.id) : undefined;
         return block
-          ? { ...n, half: gearHalf(blockGear(lookOf(block)).kind, scale!) }
+          ? {
+              ...n,
+              half: gearHalf(blockGear(lookOf(block)).kind, scale!),
+              below: gearNameRoom(n.name, frame.cardSize!.width),
+            }
           : n;
       }),
       cardSize: frame.cardSize,

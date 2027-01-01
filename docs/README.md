@@ -29,6 +29,7 @@
 ## Build and maintain
 
 - [Development setup](development.md)
+- [Checking how presets sound](audio-tests.md)
 - [Architecture](architecture.md)
 - [Rust daemon](core.md)
 - [Network, effect packs and power](device-service.md)

@@ -13,10 +13,6 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
-/// Imported TONE3000 presets the library holds. Preset packs ship a few hundred
-/// files, and a file that bundles its captures is a few megabytes.
-pub(crate) const MAX_ENTRIES: usize = 1024;
-pub(crate) const MAX_LIBRARY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// What `list` remembers about one stored original.
@@ -87,24 +83,6 @@ impl Store {
             let _ = fs::remove_file(&temporary);
         }
     }
-    /// Stored originals and their total size, from file metadata alone.
-    fn usage(&self) -> Result<(usize, u64)> {
-        let entries = match fs::read_dir(&self.root) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((0, 0)),
-            Err(error) => return Err(error.into()),
-        };
-        let (mut count, mut size) = (0, 0u64);
-        for entry in entries {
-            let entry = entry?;
-            if entry.path().extension().and_then(|s| s.to_str()) != Some("t3kpreset") {
-                continue;
-            }
-            count += 1;
-            size += entry.metadata()?.len();
-        }
-        Ok((count, size))
-    }
     pub fn list(&self) -> Result<Library> {
         let entries = match fs::read_dir(&self.root) {
             Ok(entries) => entries,
@@ -121,14 +99,10 @@ impl Store {
         let known = self.details();
         let mut remembered = BTreeMap::new();
         let mut presets = Vec::new();
-        let mut size = 0u64;
         for entry in entries {
             let path = entry?.path();
             if path.extension().and_then(|s| s.to_str()) != Some("t3kpreset") {
                 continue;
-            }
-            if presets.len() >= MAX_ENTRIES {
-                return Err(Error::Invalid("Preset library entry limit exceeded"));
             }
             let id = path
                 .file_stem()
@@ -151,10 +125,6 @@ impl Store {
                 }
                 _ => inspect(&self.original(id)?)?,
             };
-            size += metadata.len();
-            if size > MAX_LIBRARY_BYTES {
-                return Err(Error::Invalid("Preset library size limit exceeded"));
-            }
             remembered.insert(
                 id.to_owned(),
                 Remembered {
@@ -199,12 +169,7 @@ impl Store {
             }
             return Ok(info);
         }
-        // Count stored files by their size on disk, without reading and checking
-        // every original: a full library holds gigabytes.
-        let (count, size) = self.usage()?;
-        if count >= MAX_ENTRIES || size + bytes.len() as u64 > MAX_LIBRARY_BYTES {
-            return Err(Error::Invalid("Preset library is full"));
-        }
+        crate::admit(&self.root, bytes.len() as u64)?;
         fs::create_dir_all(&self.root)?;
         let temporary_path = self.root.join(format!(
             ".import-{}-{}.tmp",
@@ -293,16 +258,6 @@ mod tests {
         fs::write(store.path(&info.sha256).unwrap(), b"corrupt").unwrap();
         assert!(store.original(&info.sha256).is_err());
         assert!(store.import(CURRENT).is_err());
-        fs::remove_dir_all(root).unwrap();
-    }
-    #[test]
-    fn usage_counts_stored_originals_without_reading_them() {
-        let root = root();
-        let mut store = Store::new(root.clone());
-        assert_eq!(store.usage().unwrap(), (0, 0));
-        store.import(CURRENT).unwrap();
-        fs::write(root.join("notes.txt"), b"not a preset").unwrap();
-        assert_eq!(store.usage().unwrap(), (1, CURRENT.len() as u64));
         fs::remove_dir_all(root).unwrap();
     }
     #[test]

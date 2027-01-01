@@ -44,3 +44,7 @@ required-features = ["worker"]
 [[example]]
 name = "qualify_tails"
 required-features = ["native"]
+
+[[example]]
+name = "sound_check"
+required-features = ["native"]

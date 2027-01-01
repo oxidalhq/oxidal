@@ -33,6 +33,8 @@ export type GraphNode = {
   offset?: { x: number; y: number };
   /** From its middle to where a link meets it. Without one, half a card. */
   half?: number;
+  /** The room its own name takes under the card, when that is more than usual. */
+  below?: number;
 };
 export type GraphEdge = [from: string, to: string];
 export type ChainGraph = {

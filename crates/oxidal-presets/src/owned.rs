@@ -9,10 +9,6 @@ use serde::{Deserialize, Serialize};
 use std::{fs, io::Write, path::PathBuf};
 
 pub const OFFLINE_DRAFT_DIR: &str = "native-runtime/drafts";
-/// Most owned snapshots one library holds. The factory collection alone asks
-/// for about 180 captures and impulses, so this leaves room for the player's own.
-pub(crate) const MAX_OWNED: usize = 512;
-pub(crate) const MAX_OWNED_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -62,15 +58,13 @@ impl OwnedStore {
             if id.starts_with('.') {
                 continue;
             }
-            if ids.len() >= MAX_OWNED {
-                return Err(Error::Invalid("Owned library full"));
-            }
             ids.push(id);
         }
         // Snapshots never change; opening one always checks it in full.
         static KNOWN: Remembered<OwnedPreset> = Remembered::new();
-        let mut result = KNOWN.list(
+        let mut result = KNOWN.list_kept(
             &self.root,
+            ".owned-details.json",
             &ids,
             |id| {
                 let path = self.path(id)?;
@@ -131,17 +125,7 @@ impl OwnedStore {
         {
             return Err(Error::Invalid("Owned identity required"));
         }
-        let entries = self.list()?;
-        if entries.len() >= MAX_OWNED
-            || entries
-                .iter()
-                .map(|e| u64::from(e.preset.size_bytes))
-                .sum::<u64>()
-                + bytes.len() as u64
-                > MAX_OWNED_BYTES
-        {
-            return Err(Error::Invalid("Owned library full"));
-        }
+        crate::admit(&self.root, bytes.len() as u64)?;
         let info = OwnedPreset {
             id: preset.sha256.clone(),
             source_sha256: source.map(str::to_owned),

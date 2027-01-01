@@ -1149,6 +1149,7 @@ dependencies = [
 name = "oxidal-presets"
 version = "1.0.0"
 dependencies = [
+ "nix",
  "oxidal-audio",
  "oxidal-graph",
  "oxidal-lv2",

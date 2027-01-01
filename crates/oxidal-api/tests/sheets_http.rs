@@ -439,7 +439,7 @@ async fn sheet_http_corruption_recovery_preserves_original_and_rejects_changed_o
 
     fs::File::create(&registry)
         .unwrap()
-        .set_len(4 * 1024 * 1024 + 1)
+        .set_len(100 * 1024 * 1024 + 1)
         .unwrap();
     let bad = json_response(
         http(&app, "GET", SHEETS, None).await,

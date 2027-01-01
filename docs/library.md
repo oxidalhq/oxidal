@@ -329,6 +329,23 @@ To audition a capture, select a block in a supported running rig. Closing the
 preview keeps the auditioned sound. Use **Undo** in Rig to revert it, or save
 the preset to keep it.
 
+## How much fits
+
+The free space on the card is the only limit. There is no fixed number of
+presets, captures, impulse responses, songs or chord sheets.
+
+| What you add                              | Stops when this much is left  |
+| ----------------------------------------- | ----------------------------- |
+| Songs, stems, recordings and chord sheets | 1 GB, or 5% of a larger card  |
+| Presets, captures and impulse responses   | 256 MB, or 5% of a small card |
+
+Songs stop first, so a full card of music never keeps you from saving a sound.
+Oxidal then says that the storage is almost full, and the rig keeps playing. One
+song file can be up to 2 GB, and one preset or capture file up to 32 MB.
+
+Lists stay quick in a large library: Oxidal remembers what is in your captures
+and imported presets, also after a restart.
+
 ## Library backup
 
 Open **Settings → Maintenance → Download backup** to save your library as one

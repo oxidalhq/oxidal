@@ -343,6 +343,8 @@ if (mode === 'bootstrap') {
         'oxidal-echo',
         '-p',
         'oxidal-bloom',
+        '-p',
+        'oxidal-filter',
       );
       run(
         'cargo',
@@ -356,18 +358,25 @@ if (mode === 'bootstrap') {
         ],
         { env },
       );
-      // The long-echo tests need the built Echo effect as an LV2 bundle.
-      const echoBundle = join(env.OXIDAL_QUALIFICATION_DATA, 'oxidal-echo.lv2');
-      mkdirSync(echoBundle, { recursive: true });
-      copyFileSync(
-        join(targetDir, 'debug/liboxidal_echo.so'),
-        join(echoBundle, 'oxidal_echo.so'),
-      );
-      for (const file of ['manifest.ttl', 'echo.ttl'])
+      // The long-echo tests and the sound check need built effects as LV2
+      // bundles.
+      const bundles = join(env.OXIDAL_QUALIFICATION_DATA, 'own-effects');
+      const bundle = (effect) => {
+        const folder = join(bundles, `oxidal-${effect}.lv2`);
+        mkdirSync(folder, { recursive: true });
         copyFileSync(
-          join(root, 'crates/oxidal-echo/lv2', file),
-          join(echoBundle, file),
+          join(targetDir, `debug/liboxidal_${effect}.so`),
+          join(folder, `oxidal_${effect}.so`),
         );
+        for (const file of ['manifest.ttl', `${effect}.ttl`])
+          copyFileSync(
+            join(root, `crates/oxidal-${effect}/lv2`, file),
+            join(folder, file),
+          );
+        return folder;
+      };
+      const echoBundle = bundle('echo');
+      bundle('filter');
       run(
         'cargo',
         [
@@ -386,6 +395,28 @@ if (mode === 'bootstrap') {
           '--ignored',
         ],
         { env: { ...env, OXIDAL_ECHO_LV2_BUNDLE: echoBundle } },
+      );
+      // Plays a small preset through scene changes and listens for clicks,
+      // holes, cut echoes and hiss. It also plants each fault to prove that
+      // it would be found.
+      run(
+        'cargo',
+        [
+          'run',
+          '--locked',
+          '--release',
+          '-p',
+          'oxidal-engine',
+          '--features',
+          'native',
+          '--example',
+          'sound_check',
+          '--',
+          '--own',
+          env.OXIDAL_QUALIFICATION_DATA,
+          join(env.OXIDAL_QUALIFICATION_DATA, 'a2-preset.t3kpreset'),
+        ],
+        { env: { ...env, LV2_PATH: [bundles, env.LV2_PATH].join(delimiter) } },
       );
     }
     // Reuse the authored embedded fixture and isolated data root from the native

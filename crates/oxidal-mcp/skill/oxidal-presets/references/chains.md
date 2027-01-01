@@ -46,6 +46,12 @@ Oxidal's own presets open with them: `<path>-feed` at the start of a path, and `
 | A little more delay, faster tremolo       | `set`. Smooth knobs glide                                                                                    |
 | Change an effect's mode                   | `set`. Oxidal's Echo, Motion, Bloom and Moment fade between modes by themselves. Another effect may click    |
 | Blend two amps by scene                   | `mix` with both, or a `parallel` block and `blend`                                                           |
+| Echo or reverb in some scenes only        | `set` with `mix` 0, not `off`. The ringing then fades by itself                                              |
+
+Two rules keep scene changes clean:
+
+- **Switch loud amps after they play, not before.** A path's `mix` does this. A high gain amp is nearly as loud with half the input, so two of them that fade in front sound together and jump by up to 6 dB for a moment.
+- **Put a gate early:** after hum removal, and before any compressor or drive. Behind them the hiss is louder and changes with your playing, so the gate closes late or cuts notes. Set it with the softest playing, on the scene with the most gain.
 
 ## Pedalboard: one chain, blocks on and off
 

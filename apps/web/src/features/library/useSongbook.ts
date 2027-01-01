@@ -67,14 +67,13 @@ export function useSongbook(connected: boolean) {
     const read = ++reads.current;
     setLoading(true);
     try {
-      // At most three pages: the device caps the complete Songbook at 128 sheets.
       let result: SheetPage | undefined;
       for (let attempt = 0; attempt < 2; attempt++) {
         const first = await chordSheets();
         const sheets = [...first.sheets];
         let after = first.next;
         let consistent = true;
-        for (let n = 0; after && n < 2; n++) {
+        while (after) {
           const next = await chordSheets(after);
           if (next.registry_revision !== first.registry_revision) {
             consistent = false;

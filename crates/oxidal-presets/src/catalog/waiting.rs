@@ -53,8 +53,6 @@ pub struct WaitingEntry {
     pub slot: u32,
 }
 
-const LIMIT: usize = 4096;
-
 fn plain(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 120
@@ -160,9 +158,6 @@ impl CatalogStore {
                 continue;
             }
             candidate.waiting.push(waiting);
-        }
-        if candidate.waiting.len() > LIMIT {
-            return Err(Error::Invalid("Library preferences exceed limit"));
         }
         Ok(())
     }

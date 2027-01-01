@@ -288,35 +288,3 @@
 body:has([data-slot='preset-unsaved']) .focus-side-strip .rail-unsaved {
   display: block;
 }
-
-/* A long rig runs on under the side readings. It fades out there, so their
-   words never lie across a block's name. */
-@media (width >= 75rem) {
-  .focus-rig
-    [data-slot='edge-lanes'][data-figures]
-    [data-slot='edge-lane']::before {
-    content: '';
-    position: absolute;
-    inset-block: -4.5rem 0;
-    z-index: -1;
-    width: calc(100% + 0.5rem);
-    mask-image: linear-gradient(
-      to bottom,
-      transparent,
-      black 2rem calc(100% - 2rem),
-      transparent
-    );
-  }
-  .focus-rig [data-slot='edge-lane'][data-side='left']::before {
-    left: 0;
-    background: linear-gradient(to left, transparent, var(--background) 2.5rem);
-  }
-  .focus-rig [data-slot='edge-lane'][data-side='right']::before {
-    right: 0;
-    background: linear-gradient(
-      to right,
-      transparent,
-      var(--background) 2.5rem
-    );
-  }
-}

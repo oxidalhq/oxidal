@@ -36,33 +36,6 @@ pub fn join_entries<V: PartialEq + Clone>(
     joined
 }
 
-/// Refuses more presets of one kind than its store holds. A store over its
-/// limit can no longer be listed, so this is checked before anything moves.
-pub fn check_room(kind: LibraryKind, count: usize, bytes: u64) -> Result<()> {
-    let (most, most_bytes, message) = match kind {
-        LibraryKind::Original => (
-            crate::store::MAX_ENTRIES,
-            crate::store::MAX_LIBRARY_BYTES,
-            "Oxidal holds up to 1,024 TONE3000 presets and 4 GB of them",
-        ),
-        LibraryKind::Owned => (
-            crate::owned::MAX_OWNED,
-            crate::owned::MAX_OWNED_BYTES,
-            "Oxidal holds up to 512 edited TONE3000 presets and 256 MB of them",
-        ),
-        LibraryKind::Graph => (
-            crate::graph::MAX_GRAPHS,
-            u64::MAX,
-            "Oxidal holds up to 128 effect presets",
-        ),
-        LibraryKind::Rig => return Ok(()),
-    };
-    if count > most || bytes > most_bytes {
-        return Err(Error::Invalid(message));
-    }
-    Ok(())
-}
-
 impl CatalogStore {
     /// Whether the player has not yet named, hidden, ordered or versioned
     /// anything on this unit. The plain inventory order does not count.
@@ -102,7 +75,7 @@ impl CatalogStore {
             self.append(other, &arrived, items)?
         };
         let size = serde_json::to_vec(&candidate).map_or(usize::MAX, |bytes| bytes.len());
-        if size > 1024 * 1024 {
+        if size as u64 > crate::room::LIBRARY_FILE_BYTES {
             return Err(Error::Invalid("Library preferences exceed storage limit"));
         }
         if apply {
@@ -225,14 +198,6 @@ impl CatalogStore {
             .collect();
         joined.added += new.len();
         candidate.order.extend(new);
-        if candidate.order.len() > 4096
-            || candidate.labels.len() > 4096
-            || candidate.families.len() > 4096
-            || candidate.waiting.len() > 4096
-            || candidate.occurrences.as_ref().map_or(0, Vec::len) > 4096
-        {
-            return Err(Error::Invalid("Library preferences exceed limit"));
-        }
         Ok((candidate, joined))
     }
 

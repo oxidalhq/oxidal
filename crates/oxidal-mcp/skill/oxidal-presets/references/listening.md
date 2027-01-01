@@ -87,6 +87,8 @@ A stem is never an exact target. It holds other notes, the studio's EQ and compr
 
 The recording decides what the numbers mean. Bass-heavy riffs read darker than open chords. Always compare sounds that were played with the same recording. To hear each scene with a fitting riff, give a sound its own `recording`, such as chugs for the rhythm scene and slow notes for the lead. Oxidal then leaves out `against_first`, because another riff differs by itself. A good one has soft and hard playing, chords, single notes and a short pause, on the guitar and pickup that will be used.
 
+One recording can flatter a preset. Before you call it finished, listen to it with a soft one and a hard one, and compare it with a finished preset of the same style on the same riff. `loud_to_soft_db` also falls with a compressor that is set well, so judge that one by ear.
+
 A `pause_noise_db` below -90 means that a gate in the preset closes in the pauses. The device's own input gate is not part of the test. A scene's level and Even out change loudness only, so they do not matter here. To compare how loud scenes will really be, use `check_preset`: it gives the corrected level of each scene.
 
 Effects that wait for a new note, such as a slow swell, need a recording with separate notes and pauses.

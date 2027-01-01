@@ -13,7 +13,12 @@ import {
   type Offsets,
 } from '@oxidal/design-system/lib/focus-graph';
 import { focusDesktopCard } from '@oxidal/design-system/lib/focus-layout';
-import { blockGear, gearCard, gearHalf } from '@oxidal/design-system/lib/gear';
+import {
+  blockGear,
+  gearCard,
+  gearHalf,
+  gearNameRoom,
+} from '@oxidal/design-system/lib/gear';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import type { CanvasNoteData } from '@oxidal/design-system/widgets/canvas-note';
 import { ChainCanvas } from '@oxidal/design-system/widgets/chain-canvas';
@@ -123,6 +128,8 @@ export function RouteMap(
               return {
                 ...n,
                 col: col[n.id]!,
+                below:
+                  t && !t.empty ? gearNameRoom(t.label, gear.width) : undefined,
                 half:
                   t && !t.empty
                     ? gearHalf(

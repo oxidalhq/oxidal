@@ -6,7 +6,9 @@
 //! Reading and checking every saved preset for every list takes seconds on a
 //! Raspberry Pi. Lists only: opening or playing a preset always checks its files.
 use crate::Result;
+use serde::{Serialize, de::DeserializeOwned};
 use std::{
+    cell::Cell,
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
@@ -74,6 +76,46 @@ impl<T: Clone> Remembered<T> {
     }
 }
 
+impl<T: Clone + Serialize + DeserializeOwned> Remembered<T> {
+    /// Like `list`, and also kept in the hidden `file` of the folder, so a
+    /// library of thousands is not read again after every start. The file is
+    /// only a shortcut: without it, everything is read once more.
+    pub fn list_kept(
+        &self,
+        folder: &Path,
+        file: &str,
+        ids: &[String],
+        stamps: impl Fn(&str) -> Result<Vec<Stamp>>,
+        read: impl Fn(&str) -> Result<T>,
+    ) -> Result<Vec<T>> {
+        let path = folder.join(file);
+        {
+            let mut folders = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            folders.entry(folder.to_owned()).or_insert_with(|| {
+                fs::read(&path)
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                    .unwrap_or_default()
+            });
+        }
+        let new = Cell::new(false);
+        let values = self.list(folder, ids, stamps, |id| {
+            new.set(true);
+            read(id)
+        })?;
+        if new.get() {
+            let folders = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(Ok(bytes)) = folders.get(folder).map(serde_json::to_vec) {
+                let temporary = folder.join(format!("{file}.{}.tmp", std::process::id()));
+                if fs::write(&temporary, bytes).is_err() || fs::rename(&temporary, path).is_err() {
+                    let _ = fs::remove_file(temporary);
+                }
+            }
+        }
+        Ok(values)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,6 +156,37 @@ mod tests {
         assert_eq!(list(&["b"]), (Some(vec!["three".into()]), "b".into()));
         fs::remove_file(folder.join("b")).unwrap();
         assert_eq!(list(&["b"]), (None, String::new()));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_kept_list_survives_a_restart_and_a_damaged_file() {
+        let folder = std::env::temp_dir().join(format!("oxidal-kept-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("a"), "one").unwrap();
+        // A new value stands for a new start of Oxidal.
+        let reads_after_start = |ids: &[String]| {
+            let reads = Cell::new(0);
+            let values = Remembered::new().list_kept(
+                &folder,
+                ".kept.json",
+                ids,
+                |id| Ok(vec![stamp(&folder.join(id))?]),
+                |id| {
+                    reads.set(reads.get() + 1);
+                    Ok(fs::read_to_string(folder.join(id))?)
+                },
+            );
+            (values.unwrap(), reads.get())
+        };
+        let a = ["a".to_owned()];
+        assert_eq!(reads_after_start(&a), (vec!["one".to_owned()], 1));
+        assert_eq!(reads_after_start(&a), (vec!["one".to_owned()], 0));
+        fs::write(folder.join("a"), "longer").unwrap();
+        assert_eq!(reads_after_start(&a), (vec!["longer".to_owned()], 1));
+        fs::write(folder.join(".kept.json"), "{broken").unwrap();
+        assert_eq!(reads_after_start(&a), (vec!["longer".to_owned()], 1));
+        assert_eq!(reads_after_start(&[]), (vec![], 0));
         fs::remove_dir_all(folder).unwrap();
     }
 }

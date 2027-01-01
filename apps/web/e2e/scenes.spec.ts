@@ -2672,11 +2672,13 @@ test('mixed rig authoring: Focus uses the playing rig and keeps layout gestures 
         const y = grip.y + grip.height / 2;
         await page.mouse.move(x, y);
         await page.mouse.down();
-        await page.mouse.move(x + dx, y - 20, { steps: 4 });
+        // A tall panel docked right has 8 px above it before it meets the
+        // header; how tall depends on the fonts of the system.
+        await page.mouse.move(x + dx, y - 8, { steps: 4 });
         const atPointer = async () => {
           const box = await editor.boundingBox();
           expect(box!.x).toBeCloseTo(before.x + dx, 0);
-          expect(box!.y).toBeCloseTo(before.y - 20, 0);
+          expect(box!.y).toBeCloseTo(before.y - 8, 0);
           expect(box!.width).toBeCloseTo(before.width, 0);
           expect(box!.height).toBeCloseTo(before.height, 0);
         };

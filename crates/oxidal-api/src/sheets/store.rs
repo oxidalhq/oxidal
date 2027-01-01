@@ -3,8 +3,8 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 use super::{
-    FILE_NAME, MAX_LINKS, MAX_REGISTRY, MAX_SHEETS, MAX_SOURCE, SheetArchive, SheetDelete,
-    SheetDocument, SheetLink, SheetLinkUpdate, SheetRestore, SheetTarget, SheetWrite,
+    FILE_NAME, MAX_REGISTRY, MAX_SOURCE, SheetArchive, SheetDelete, SheetDocument, SheetLink,
+    SheetLinkUpdate, SheetRestore, SheetTarget, SheetWrite,
 };
 use crate::media::{MediaError, Store, new_id, sync_dir, valid_id, valid_title};
 use axum::http::StatusCode;
@@ -223,9 +223,6 @@ fn validate_contents(
     if schema != SCHEMA {
         return Err(SheetError::Invalid("Unsupported chord sheet schema"));
     }
-    if sheets.len() > MAX_SHEETS || links.len() > MAX_LINKS {
-        return Err(SheetError::TooLarge);
-    }
     let mut ids = HashSet::new();
     for sheet in sheets {
         validate_text(&sheet.title, &sheet.source)?;
@@ -324,9 +321,6 @@ impl Registry {
         if self.revision != request.expected {
             return Err(stale());
         }
-        if self.sheets.len() >= MAX_SHEETS {
-            return Err(SheetError::TooLarge);
-        }
         let title = request.title;
         validate_text(&title, &request.source)?;
         let section_cues = request.section_cues.unwrap_or_default();
@@ -408,9 +402,6 @@ impl Registry {
         self.links.retain(|link| link.target != request.target);
         if let Some(sheet) = request.sheet {
             self.document(&sheet)?;
-            if self.links.len() >= MAX_LINKS {
-                return Err(SheetError::TooLarge);
-            }
             self.links.push(SheetLink {
                 target: request.target,
                 sheet,
@@ -658,6 +649,37 @@ mod tests {
             .unwrap();
         registry.save(store).unwrap();
         (registry, sheet.id)
+    }
+
+    /// Former limits were 128 sheets and 512 links. Only the card counts now.
+    /// @see docs/library.md
+    #[test]
+    fn a_songbook_grows_past_any_number_of_sheets_and_links() {
+        let fixture = Fixture::new();
+        let store = fixture.open();
+        let (mut registry, id) = initial(&store);
+        let first = registry.document(&id).unwrap().clone();
+        for n in 1..1000 {
+            registry.sheets.push(SheetDocument {
+                id: new_id(),
+                revision: new_id(),
+                title: format!("Song {n}"),
+                ..first.clone()
+            });
+        }
+        let added = registry
+            .create(SheetWrite {
+                section_cues: None,
+                expected: registry.revision.clone(),
+                title: "One more".into(),
+                format: SheetFormat::Chordpro,
+                source: "[C]Song".into(),
+            })
+            .unwrap();
+        registry.save(&store).unwrap();
+        let read = Registry::load(&store).unwrap();
+        assert_eq!(read.sheets.len(), 1001);
+        assert_eq!(read.document(&added.id).unwrap().title, "One more");
     }
 
     #[test]

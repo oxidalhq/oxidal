@@ -365,8 +365,8 @@ Every update carries the revision it read. An old revision returns `409`.
 - Order is independent of MIDI assignments.
 - Removing an entry hides it. Its files stay, so rigs that use it still work.
   **Restore** brings it back.
-- `library.json` holds up to 4,096 changed entries in 1 MiB, and is replaced
-  atomically.
+- `library.json` has no limit on entries, and is replaced atomically. A file
+  over 256 MiB counts as damaged.
 
 ### Set list
 

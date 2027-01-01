@@ -16,7 +16,6 @@ use std::{
     path::PathBuf,
 };
 const LIMIT: u64 = 65536;
-pub(crate) const MAX_GRAPHS: usize = 128;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -113,9 +112,6 @@ impl GraphStore {
             if name.starts_with('.') {
                 continue;
             }
-            if result.len() >= MAX_GRAPHS {
-                return Err(Error::Invalid("Graph preset library full"));
-            }
             let id = name
                 .strip_suffix(".json")
                 .ok_or(Error::Invalid("Unexpected graph preset file"))?;
@@ -136,9 +132,7 @@ impl GraphStore {
         if path.try_exists()? {
             return self.read(&id);
         }
-        if self.list()?.len() >= MAX_GRAPHS {
-            return Err(Error::Invalid("Graph preset library full"));
-        }
+        crate::admit(&self.root, bytes.len() as u64)?;
         fs::create_dir_all(&self.root)?;
         let temporary = self.root.join(format!(".save-{id}"));
         let mut file = fs::OpenOptions::new()

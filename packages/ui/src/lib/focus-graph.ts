@@ -42,13 +42,25 @@ export function focusGraph(
     ROW * 1.43,
     (card?.height ?? 0) + Math.max(60, card?.below ?? 0),
   );
+  // A path with a long name pushes the paths under it down, and only those.
+  const longer = new Map<number, number>();
+  for (const n of source.nodes) {
+    const more = (n.below ?? 0) - (card?.below ?? 0);
+    if (n.lane !== undefined && more > 0)
+      longer.set(n.row, Math.max(longer.get(n.row) ?? 0, more));
+  }
+  const pushed = (row: number) =>
+    [...longer].reduce(
+      (sum, [at, more]) => sum + more * Math.min(1, Math.max(0, row - at)),
+      0,
+    );
   const nodes = source.nodes.map((n) => {
     const anchor = anchors.get(n.id) ?? n.id;
     const offset = drag?.[anchor] ?? offsets[anchor];
     const end = n.id === 'in' || n.id === 'out';
     return {
       ...n,
-      row: (n.row * pitch) / ROW,
+      row: (n.row * pitch + pushed(n.row)) / ROW,
       offset: {
         x: shift(n.col) + (end ? 0 : (offset?.x ?? 0)),
         y: offset?.y ?? 0,
@@ -63,5 +75,16 @@ export function focusGraph(
     const col = source.nodes.find((n) => n.id === id)?.col ?? 0;
     return { x: offset.x - shift(col), y: offset.y };
   }
-  return { graph: { ...source, nodes }, relative };
+  const below = Math.max(
+    card?.below ?? 0,
+    ...source.nodes.map((n) => n.below ?? 0),
+  );
+  return {
+    graph: {
+      ...source,
+      nodes,
+      cardSize: card && below ? { ...card, below } : card,
+    },
+    relative,
+  };
 }

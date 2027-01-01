@@ -34,8 +34,8 @@ use tokio::{
 };
 
 const FILE: &str = "voice-captures.json";
-const MAX_FILE_BYTES: u64 = 256 * 1024;
-const MAX_ENTRIES: usize = 2000;
+/// A larger list is damaged, not full.
+const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
 /// One serialised voice download at a time: it is also the rate limit.
 pub(super) static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -131,9 +131,6 @@ impl Captures {
     }
     fn save(&self, root: &Path) -> Result<(), &'static str> {
         use std::io::Write;
-        if self.0.len() > MAX_ENTRIES {
-            return Err("Too many downloaded captures");
-        }
         let bytes =
             serde_json::to_vec(self).map_err(|_| "Cannot write the downloaded-capture list")?;
         let temporary = root.join(format!("{FILE}.{}.tmp", std::process::id()));
