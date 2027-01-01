@@ -18,6 +18,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 | "--measure-tone"
                 | "--compare-rig"
                 | "--listen"
+                | "--take"
                 | "--measure-loudness-both"
         )
     ) {
@@ -168,6 +169,20 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 Err(why) => (Err(why), Vec::new()),
             };
             let mut reply = serde_json::to_vec::<Result<serde_json::Value, String>>(&report)?;
+            reply.push(b'\n');
+            reply.extend(samples.iter().flatten().flat_map(|x| x.to_le_bytes()));
+            std::io::stdout().lock().write_all(&reply)?;
+            std::io::stdout().flush()?;
+            return Ok(());
+        }
+        if args == ["--take"] {
+            let request = serde_json::from_slice(&frame(&mut std::io::stdin().lock())?)?;
+            let (applied, samples) = oxidal_engine::measurement::take::play(
+                model_root.as_deref().ok_or("Model store unavailable")?,
+                &request,
+            )?;
+            // One line with the changes, then the sound as stereo float32.
+            let mut reply = serde_json::to_vec(&applied)?;
             reply.push(b'\n');
             reply.extend(samples.iter().flatten().flat_map(|x| x.to_le_bytes()));
             std::io::stdout().lock().write_all(&reply)?;

@@ -52,6 +52,8 @@ pub fn measure_both(root: &std::path::Path, request: Request) -> Result<[f32; 2]
 }
 
 pub mod listen;
+pub mod sound_check;
+pub mod take;
 #[cfg(feature = "native")]
 mod tone;
 
