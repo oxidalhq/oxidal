@@ -250,7 +250,9 @@ fn with_symbols(recipe: &Value, shelf: &Shelf) -> Value {
         }
     }
     for scene in recipe["scenes"].as_array_mut().into_iter().flatten() {
-        for (key, set) in scene["set"].as_object_mut().into_iter().flatten() {
+        // Indexing would write an empty `set` into a scene that has none.
+        let set = scene.get_mut("set").and_then(Value::as_object_mut);
+        for (key, set) in set.into_iter().flatten() {
             if let Some(effect) = effects.get(key) {
                 rename(set, effect);
             }
@@ -1166,6 +1168,7 @@ mod tests {
         let named = with_symbols(&recipe(json!({"wah": 2})), &shelf);
         assert_eq!(named["before"][0]["set"], json!({"fslider1_": 2}));
         assert_eq!(named["scenes"][1]["set"]["cry"], json!({"fslider1_": 4}));
+        assert_eq!(named["scenes"][0], json!({"name": "One"}));
         assert!(build(&recipe(json!({"wah": 2})), &shelf, "x").is_ok());
         let why = build(&recipe(json!({"speed": 2})), &shelf, "x").unwrap_err();
         assert!(why.contains("fslider1_ (Wah)"), "{why}");
