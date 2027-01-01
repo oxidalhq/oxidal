@@ -44,6 +44,13 @@ export function buildIdentity() {
     if (result.status !== 0) throw new Error(result.stderr);
     return result.stdout.trim();
   };
+  // A release is tagged on GitHub, so this copy may not have its tag yet.
+  // Offline, the newest tag here is used.
+  spawnSync('git', ['fetch', '--tags', '--quiet'], {
+    cwd: root,
+    timeout: 10_000,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  });
   const release = newestRelease(
     git('tag', '--list', 'v*', '--sort=-v:refname'),
   );
