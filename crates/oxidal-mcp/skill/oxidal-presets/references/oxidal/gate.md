@@ -59,6 +59,8 @@ How loud the hiss is decides whether the gate can work at all. With Threshold at
 
 Hiss has peaks well above its average, and the gate closes only when the peaks are 6 dB under Threshold. If nothing changes, raise Threshold in steps of 3 dB and check soft playing each time.
 
+With Threshold at −56 or −54 dB in the same kind of test, the −75 dBFS hiss was silenced too. No notes were cut, also when played 10 dB softer. That was two recordings through one high-gain amp. If the player hears hiss at −60 dB, try −56 dB next.
+
 Each guitar's profile also has a gate, before the whole rig, and a TONE3000 block has one at its input. When all the noise comes from the guitar, the gate in the guitar's profile can be enough. Use Oxidal Gate when presets or scenes need different settings, when a later block adds noise, or when the sound must stop sooner after a distorted note. Two or three gates in a row can each cut the end of a note, so check the others first.
 
 To fade notes in, use Swell. To cut steady rumble or fizz under the notes, use Filter.
