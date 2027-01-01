@@ -74,10 +74,9 @@
   max-height: calc(100% - 72px);
 }
 
-/* The block editor floats: opening a side tool never moves or resizes it. */
-
-/* The side tools overlay the editor. Focusing the exposed part of an
-   editor brings it forward without moving the controls or changing zoom. */
+/* The block editor sits between open side tools (focus.css). Where they
+   still overlap, focusing the exposed part of an editor brings it
+   forward without moving the controls or changing zoom. */
 [data-slot='dock-zones']:has([data-glass]:not([hidden])) .focus-rig {
   isolation: auto;
 }
@@ -127,10 +126,10 @@
 }
 
 /* Leave the meter strip and a gap clear on both sides, including
-   the opposite meter when the user stretches a panel across the canvas. */
-[data-slot='dock-zones']:has(
-  .focus-rig [data-slot='edge-lanes'] [role='meter']
-) {
+   the opposite meter when the user stretches a panel across the canvas.
+   The room stays while audio is stopped and no meter is drawn, so the tabs
+   and panels never jump as a preset loads. */
+[data-slot='dock-zones']:has(.focus-rig [data-slot='edge-lanes']) {
   --dock-edge: 2.25rem;
   &
     [data-slot='dock-zone'][data-glass]:is(
@@ -152,6 +151,9 @@
       background-color 180ms,
       border-color 180ms,
       box-shadow 180ms;
+    & button {
+      transition: opacity 180ms;
+    }
     &:not(:hover, :focus-within) {
       background: transparent;
       border-color: transparent;
@@ -161,9 +163,22 @@
       & button {
         color: inherit;
       }
+      /* At rest they fade like the readings beside them. A tool that is
+         running stays clear, and so do all of them in Sunlight. */
+      &:not([data-display='sunlight'] *)
+        button:not(:has([data-slot='running-light'])) {
+        color: var(--foreground);
+        opacity: 0.52;
+        @media (prefers-contrast: more) {
+          opacity: 1;
+        }
+      }
     }
     @media (prefers-reduced-motion: reduce) {
-      transition: none;
+      &,
+      & button {
+        transition: none;
+      }
     }
   }
 }
@@ -272,4 +287,36 @@
 
 body:has([data-slot='preset-unsaved']) .focus-side-strip .rail-unsaved {
   display: block;
+}
+
+/* A long rig runs on under the side readings. It fades out there, so their
+   words never lie across a block's name. */
+@media (width >= 75rem) {
+  .focus-rig
+    [data-slot='edge-lanes'][data-figures]
+    [data-slot='edge-lane']::before {
+    content: '';
+    position: absolute;
+    inset-block: -4.5rem 0;
+    z-index: -1;
+    width: calc(100% + 0.5rem);
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black 2rem calc(100% - 2rem),
+      transparent
+    );
+  }
+  .focus-rig [data-slot='edge-lane'][data-side='left']::before {
+    left: 0;
+    background: linear-gradient(to left, transparent, var(--background) 2.5rem);
+  }
+  .focus-rig [data-slot='edge-lane'][data-side='right']::before {
+    right: 0;
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--background) 2.5rem
+    );
+  }
 }

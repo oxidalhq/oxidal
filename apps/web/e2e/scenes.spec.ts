@@ -3646,10 +3646,14 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
         panel.evaluate((el) => {
           const r = el.getBoundingClientRect();
           return el.contains(
-            document.elementFromPoint(r.right - 26, r.top + 22),
+            document.elementFromPoint(r.right - 8, r.top + 22),
           );
         });
-      expect(await exposed()).toBe(false);
+      // The panel fits between the side tools. A wider one covers its edge.
+      expect(await exposed()).toBe(true);
+      const grip = page.getByRole('separator', { name: 'Right dock size' });
+      for (let n = 0; n < 4; n++) await grip.press('ArrowLeft');
+      await expect.poll(exposed).toBe(false);
       // The centre can land on Scenes with Linux fonts. Click the exposed
       // header itself, between the docks and outside its action buttons.
       const header = panel.locator('.focus-grip');
@@ -3667,6 +3671,7 @@ test('mixed rig authoring: Focus keeps the next insertion clear of the first edi
       await expect.poll(exposed).toBe(true);
       await right.getByRole('tab', { name: 'Venue EQ' }).click();
       expect(await exposed()).toBe(false);
+      for (let n = 0; n < 4; n++) await grip.press('ArrowRight');
       await expect.poll(() => panel.boundingBox()).toEqual(bounds);
       expect(
         await panel.evaluate((el) => el.scrollWidth - el.clientWidth),
@@ -3789,16 +3794,24 @@ test('mixed rig authoring: Focus compare scenes leaves the playing scene unchang
         .click({ timeout: 3000 });
       await expect(page.getByRole('dialog', { name: 'Morph' })).toBeVisible();
       await page.keyboard.press('Escape');
-      // The panel floats: it stays where it is when a dock opens or closes.
+      // The panel keeps clear of an open dock, and goes back to the middle.
       const editor = page.locator('.focus-inspector:visible');
-      const { x } = (await editor.boundingBox())!;
+      const dock = page.getByRole('region', { name: 'Left dock', exact: true });
+      const beside = (await editor.boundingBox())!;
+      const edge = (await dock.boundingBox())!;
+      expect(beside.x).toBeGreaterThanOrEqual(edge.x + edge.width);
       await page
         .getByRole('button', { name: 'Minimise the left dock' })
         .click();
       await expect(
         page.getByRole('button', { name: 'Open Library', exact: true }),
       ).toBeVisible();
-      expect((await editor.boundingBox())!.x).toBeCloseTo(x, 0);
+      await expect
+        .poll(async () => {
+          const { x, width } = (await editor.boundingBox())!;
+          return Math.abs(x + width / 2 - page.viewportSize()!.width / 2);
+        })
+        .toBeLessThan(2);
     }
     await expect(
       page.getByRole('button', { name: 'Scenes · Clean' }),

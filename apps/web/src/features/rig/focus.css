@@ -196,9 +196,24 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   overflow: hidden;
   align-items: stretch;
   bottom: 72px;
-  left: 50%;
+  /* In the middle, and aside only as far as an open side tool needs. A
+     window too narrow for all of them leaves it there and the tools overlap
+     it, so that it does not jump while a tool is resized. */
+  --free: calc(
+    100% - var(--tools-left, 0px) - var(--tools-right, 0px) - 1.5rem
+  );
+  --wide: min(780px, 100% - 180px, max(32rem, var(--free)));
+  --room: max(0px, (var(--free) - var(--wide) + 1px) * 1000);
+  --aside-left: calc(var(--tools-left, 0px) + 0.75rem + var(--wide) / 2 - 50%);
+  --aside-right: calc(
+    var(--tools-right, 0px) + 0.75rem + var(--wide) / 2 - 50%
+  );
+  left: calc(
+    50% + clamp(0px, var(--aside-left), var(--room)) -
+      clamp(0px, var(--aside-right), var(--room))
+  );
   translate: -50% 0;
-  width: min(780px, 100% - 180px);
+  width: var(--wide);
   max-height: min(48cqh, 100cqh - 142px);
   box-shadow: var(--shadow-raised);
 }
@@ -210,6 +225,7 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
   bottom: 70px;
   left: auto;
   right: clamp(64px, 30cqw - 200px, 140px);
+  margin-right: var(--tools-right, 0px);
   translate: none;
   width: min(392px, 46%);
   max-height: calc(100% - 138px);
@@ -323,12 +339,14 @@ body:has(.focus-rig [data-focus-connection]) [data-notice='connection'] {
 
 .focus-inspector[data-multiple='true'] {
   --edge: clamp(64px, 30cqw - 200px, 140px);
-  --cell: calc((100% - 2 * var(--edge)) / var(--count));
+  --start: max(var(--edge), var(--tools-left, 0px) + 6px);
+  --end: max(var(--edge), var(--tools-right, 0px) + 6px);
+  --cell: calc((100% - var(--start) - var(--end)) / var(--count));
   width: calc(var(--cell) - 12px);
 }
 .focus-inspector[data-multiple='true'][data-place='bottom'] {
   translate: none;
-  left: calc(var(--edge) + 6px + var(--order) * var(--cell));
+  left: calc(var(--start) + 6px + var(--order) * var(--cell));
 }
 .focus-inspector:focus-within {
   z-index: 12;

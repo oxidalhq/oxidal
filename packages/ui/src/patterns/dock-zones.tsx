@@ -530,6 +530,9 @@ function PaneHeader({
   );
 }
 
+/** The meter strip and gap beside an open side tool (2.25rem). */
+const TOOL_EDGE = 36;
+
 function zoneSize(zone: Zone, limit?: number) {
   return limit ? Math.min(zone.focusWidth ?? zone.size, limit) : zone.size;
 }
@@ -1131,6 +1134,13 @@ export function DockZones({
       />
     );
   };
+  /** Canvas an open side tool covers, with its edge. A peek does not count. */
+  const covers = (id: 'left' | 'right') => {
+    const z = fitted.zones[id];
+    return z.collapsed || !z.tools.some((t) => act.tool(t))
+      ? 0
+      : zoneSize(z, act.sideLimit) + TOOL_EDGE;
+  };
   const glass = (id: 'left' | 'right') =>
     focus || (shown.zones[id].glass && !shown.zones[id].collapsed);
   const floating = (
@@ -1182,7 +1192,11 @@ export function DockZones({
       data-slot="dock-zones"
       style={
         focus
-          ? ({ '--focus-tab-scale': percent / 100 } as CSSProperties)
+          ? ({
+              '--focus-tab-scale': percent / 100,
+              '--tools-left': `${covers('left')}px`,
+              '--tools-right': `${covers('right')}px`,
+            } as CSSProperties)
           : undefined
       }
       data-dragging={dragging || undefined}

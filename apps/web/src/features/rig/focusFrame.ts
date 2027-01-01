@@ -38,7 +38,8 @@ export function focusFrame(focus?: FocusMap) {
       right: docked && tab ? 388 : 0,
       editorBottom,
       editorTop,
-      bottom: tab ? editorBottom : 68,
+      // On a wide screen the scene bar floats above the bottom controls.
+      bottom: tab ? editorBottom : phone ? 68 : 120,
     },
   };
 }
