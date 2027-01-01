@@ -1432,7 +1432,8 @@ impl Tools {
     fn load_preset(&mut self, args: &Value) -> Result<Value, String> {
         let revision = revision(args)?;
         let quick = args["quick"] == true;
-        let mut aside = std::mem::take(&mut self.aside);
+        // Forgotten only once another preset plays, so that a failure keeps them.
+        let mut aside = self.aside.clone();
         let device = self.device()?;
         let manifest = device.get(&format!("presets/rigs/{revision}"))?["manifest"].clone();
         let name = manifest["name"].clone();
@@ -1447,10 +1448,7 @@ impl Tools {
             self.aside = aside;
             return Ok(json!({"playing": name, "note": "It was already playing."}));
         }
-        if let Err(why) = unsaved(&rig, args) {
-            self.aside = aside;
-            return Err(why);
-        }
+        unsaved(&rig, args)?;
         // A new version takes the place of the one that is playing, on the same scene.
         let newer = device
             .get(&format!("presets/rigs/{}", text(&before, "revision")))
@@ -1473,6 +1471,7 @@ impl Tools {
                 .unwrap_or(48000);
             device.post("rig-audio", &json!({"session": rig["session"], "expected_revision": rig["revision"], "action": {"kind": "switch", "command": {
                 "session": control["session"], "expected_revision": control["revision"], "revision": revision, "fade_frames": rate / 100}}}))?;
+            self.aside.clear();
             return Ok(json!({"playing": name, "switched": "without a gap"}));
         }
         // The other loaded rigs stay loaded, and the one that was playing joins them.
@@ -1517,6 +1516,7 @@ impl Tools {
                 {
                     result["scene"] = json!(scene);
                 }
+                self.aside.clear();
                 if quick && !others.is_empty() {
                     result["set_aside"] = json!(format!(
                         "{} other loaded rigs wait, so that edits are heard quickly. When the player is done, load the preset they want without quick to bring them back. That can take half a minute of silence, so ask first.",
@@ -1529,8 +1529,8 @@ impl Tools {
             Err(why) => {
                 let now = device.get("rig-audio")?;
                 let back = start(device, &now, &before);
-                if list(&before, "prepared").is_empty() {
-                    self.aside = others;
+                if !list(&before, "prepared").is_empty() {
+                    self.aside.clear();
                 }
                 Err(format!(
                     "{} did not start: {why}. {}",
@@ -2489,6 +2489,65 @@ mod checkpoint_tests {
         assert!(why.contains("Ask the player to choose first"), "{why}");
         *voted.lock().unwrap() = true;
         tools.call("audition", &reveal).unwrap();
+    }
+
+    /// A device that plays `one` and has the presets one to four.
+    fn bank(rig: Value) -> (Tools, Arc<Mutex<Value>>) {
+        let rig = Arc::new(Mutex::new(rig));
+        let device = rig.clone();
+        let setup = Setup {
+            direct: Some(Arc::new(move |method, path, body| {
+                if let Some(id) = path.strip_prefix("/api/v1/presets/rigs/") {
+                    return Ok((200, json!({"manifest": {"id": id, "name": id}}).to_string()));
+                }
+                let mut rig = device.lock().unwrap();
+                if path != "/api/v1/rig-audio" {
+                    return Ok((200, r#"{"on":false}"#.into()));
+                }
+                if method == "POST" {
+                    let action =
+                        serde_json::from_str::<Value>(&body.unwrap()).unwrap()["action"].clone();
+                    if action["kind"] == "start" {
+                        let broken = action["settings"]["revision"] == rev('4').as_str();
+                        rig["configured"] = action["settings"].clone();
+                        rig["phase"] = json!(if broken { "failed" } else { "running" });
+                        rig["control"] = json!({"scenes": {"scenes": []}});
+                    }
+                }
+                Ok((200, rig.to_string()))
+            })),
+            ..Default::default()
+        };
+        (Tools::new(Access::Play, setup), rig)
+    }
+    fn rev(n: char) -> String {
+        n.to_string().repeat(64)
+    }
+    fn playing_one() -> Value {
+        json!({"session": "s", "revision": 1, "phase": "running", "control": {"scenes": {"scenes": []}},
+            "configured": {"revision": rev('1'), "recall": null, "active_position": 0, "stream": {}, "prepared": []}})
+    }
+
+    #[test]
+    fn a_load_that_fails_keeps_the_presets_that_were_set_aside() {
+        let (mut tools, rig) = bank(playing_one());
+        let waiting = vec![json!({"revision": rev('2'), "recall": null})];
+        tools.aside = waiting.clone();
+        // No sound card was chosen.
+        rig.lock().unwrap()["configured"]["stream"] = Value::Null;
+        let load = |n: char, quick: bool| json!({"revision": rev(n), "quick": quick});
+        assert!(tools.load_preset(&load('3', false)).is_err());
+        assert_eq!(tools.aside, waiting);
+        // The preset does not start, and the one before comes back.
+        rig.lock().unwrap()["configured"]["stream"] = json!({});
+        let why = tools.load_preset(&load('4', true)).unwrap_err();
+        assert!(why.contains("playing again"), "{why}");
+        assert_eq!(tools.aside, waiting);
+        // Loading without quick brings them back, and then none wait.
+        tools.load_preset(&load('3', false)).unwrap();
+        assert_eq!(tools.aside, Vec::<Value>::new());
+        let loaded = rig.lock().unwrap()["configured"]["prepared"].to_string();
+        assert!(loaded.contains(&rev('2')) && loaded.contains(&rev('1')));
     }
 
     #[test]
