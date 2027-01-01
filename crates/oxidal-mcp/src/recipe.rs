@@ -945,6 +945,14 @@ pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
                     )
                 })?;
             let effect = plugin(shelf.plugins, text(held, "pluginUri"))?;
+            // The audio engine refuses these, so the preset would not play.
+            // @see crates/oxidal-engine/src/ports.rs
+            if list(effect, "ports").iter().any(|p| p["latency"] == true) {
+                return Err(format!(
+                    "{} adds latency, so a scene cannot move its knobs. Use one block for each setting, give each a key, and switch them with off.",
+                    text(effect, "name")
+                ));
+            }
             let value = match scene["set"][key].get(symbol) {
                 Some(value) => setting(effect, symbol, value)?,
                 None => held["controls"][symbol].as_f64().ok_or_else(|| {
@@ -1232,6 +1240,38 @@ mod tests {
         let mut r = two_scenes();
         r["scenes"][1]["mix"] = json!({"lead": 1});
         assert!(run(r).unwrap_err().contains("not a path"));
+    }
+    #[test]
+    fn a_scene_cannot_move_a_knob_of_an_effect_that_adds_latency() {
+        let (captures, mut plugins) = shelf();
+        plugins[0]["ports"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"symbol": "latency", "control": true, "output": true, "latency": true}));
+        let shelf = Shelf {
+            captures: &captures,
+            plugins: &plugins,
+            profile: "p".into(),
+            interface: Interface::default(),
+        };
+        let recipe = |scene: Value| {
+            json!({"name": "Glass", "after": [{"effect": "Echo", "key": "echo", "set": {"mix": 20}}],
+                "scenes": [{"name": "One"}, scene]})
+        };
+        let why = build(
+            &recipe(json!({"name": "Two", "set": {"echo": {"mix": 5}}})),
+            &shelf,
+            "x",
+        );
+        assert!(why.unwrap_err().contains("adds latency"));
+        assert!(
+            build(
+                &recipe(json!({"name": "Two", "off": ["echo"]})),
+                &shelf,
+                "x"
+            )
+            .is_ok()
+        );
     }
     #[test]
     fn the_name_always_marks_a_test_preset() {
