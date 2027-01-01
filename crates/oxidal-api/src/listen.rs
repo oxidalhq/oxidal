@@ -6,8 +6,13 @@
 //! recording played through it, or a song or stem from the media store. It
 //! answers with a description in numbers and never touches what is playing.
 //! @see docs/ai-assistants.md#let-it-listen
-use crate::media::{MediaKind, Store};
-use crate::{Shared, calibration, failure};
+use crate::media::{MediaKind, MediaManifest, Store};
+use crate::{
+    Shared,
+    calibration::{self, INPUT_LEVEL_PEAK_DB},
+    failure,
+    guitars::Guitar,
+};
 mod clip;
 use axum::{
     Json,
@@ -85,32 +90,73 @@ fn stored(store: &Store, id: &str, rate: Option<u32>) -> Result<Clip, String> {
     })
 }
 
-/// A DI is stored before the input trim, so it gets the trim of its guitar.
-pub(super) fn guitar(shared: &Shared, store: &Store, id: &str, rate: u32) -> Result<Clip, String> {
-    let manifest = store
+fn recording(store: &Store, id: &str) -> Result<MediaManifest, String> {
+    store
         .manifest(id)
         .ok()
         .filter(|m| m.kind == MediaKind::Di)
-        .ok_or("Choose a DI recording")?;
-    let input = manifest.provenance.as_ref().map(|p| &p["input"]);
-    let profile = input.and_then(|i| i["guitar_profile"].as_str());
-    let trim = shared
-        .guitars
-        .current()
-        .guitars
+        .ok_or_else(|| "Choose a DI recording".into())
+}
+
+/// The trim of the guitar that was recorded, or else the trim Oxidal used while
+/// recording. An imported file has neither, because nobody measured that guitar.
+fn known_trim(guitars: &[Guitar], manifest: &MediaManifest) -> Option<f32> {
+    let input = &manifest.provenance.as_ref()?["input"];
+    let profile = input["guitar_profile"].as_str();
+    guitars
         .iter()
         .find(|g| Some(g.name.as_str()) == profile)
         .map(|g| g.trim_db)
-        .or_else(|| {
-            input
-                .and_then(|i| i["input_trim_db"].as_f64())
-                .map(|t| t as f32)
-        })
-        .unwrap_or(0.0);
+        .or_else(|| input["input_trim_db"].as_f64().map(|t| t as f32))
+}
+
+/// A DI is stored before the input trim, so it gets the trim of its guitar. An
+/// imported one plays as it is.
+pub(super) fn guitar(shared: &Shared, store: &Store, id: &str, rate: u32) -> Result<Clip, String> {
+    let manifest = recording(store, id)?;
     Ok(Clip {
-        gain_db: trim,
+        gain_db: known_trim(&shared.guitars.current().guitars, &manifest).unwrap_or(0.0),
         ..stored(store, id, Some(rate))?
     })
+}
+
+/// A DI as the preset would get it from a calibrated guitar. A take with a known
+/// trim keeps it, because how softly it was played is information. Any other
+/// recording is set like Measure strum does, with its peak at the same level.
+fn calibrated(guitars: &[Guitar], store: &Store, id: &str, rate: u32) -> Result<Clip, String> {
+    let manifest = recording(store, id)?;
+    let clip = stored(store, id, Some(rate))?;
+    let trim = match known_trim(guitars, &manifest) {
+        Some(trim) => trim,
+        None => {
+            let measured = manifest.render(rate).and_then(|r| r.peak_dbfs);
+            let peak = match measured {
+                Some(peak) => peak as f32,
+                None => file_peak_dbfs(&clip.file).map_err(|_| "Could not read the recording")?,
+            };
+            // No guitar trim goes higher, so silence and hiss stay quiet.
+            (INPUT_LEVEL_PEAK_DB - peak).min(oxidal_audio::tools::HostLevels::INPUT_RANGE.1)
+        }
+    };
+    Ok(Clip {
+        gain_db: trim,
+        ..clip
+    })
+}
+
+/// Reads the whole file once. Negative infinity is silence.
+fn file_peak_dbfs(file: &std::path::Path) -> std::io::Result<f32> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(file)?;
+    let mut bytes = Vec::with_capacity(1 << 16);
+    let mut peak = 0.0f32;
+    while file.by_ref().take(1 << 16).read_to_end(&mut bytes)? > 0 {
+        for sample in bytes.as_chunks::<4>().0 {
+            peak = peak.max(f32::from_le_bytes(*sample).abs());
+        }
+        bytes.clear();
+    }
+    Ok(20.0 * peak.log10())
 }
 
 pub(super) fn stream(shared: &Shared) -> Result<oxidal_audio::StreamConfig, String> {
@@ -155,9 +201,10 @@ fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::
             let (mut held, mut played) = (Vec::new(), None);
             if let Some(id) = recording {
                 held.push(lease(&id)?);
+                let guitars = shared.guitars.current().guitars;
                 played = Some(Clip {
                     seconds,
-                    ..guitar(shared, store()?, &id, stream.input.sample_rate)?
+                    ..calibrated(&guitars, store()?, &id, stream.input.sample_rate)?
                 });
             }
             let target = Target::Scene { revision, scene };

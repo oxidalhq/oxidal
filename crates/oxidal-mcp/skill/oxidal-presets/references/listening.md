@@ -4,7 +4,7 @@
 
 - **You can take in audio:** listen first and describe what you hear in the player's words. Then use the numbers to be exact and to check yourself.
 - **You cannot:** say so once, and send `include: ["picture"]`. It shows energy over time and frequency: a bright band above 5 kHz is fizz, a filled bottom is boom, long horizontal trails are reverb or echo, and dark gaps show how clean the pauses are. Do not claim to have heard anything.
-- **There is no recording yet:** use a dry guitar file that the player has. Send it with `send_song` and `dry: true`, and use its ID as `recording`. The file must have no amp, cabinet or effect in it. Leave its level as it is.
+- **There is no recording yet:** use a dry guitar file that the player has. Send it with `send_song` and `dry: true`, and use its ID as `recording`. The file must have no amp, cabinet or effect in it. Leave its level as it is, because Oxidal sets it.
 - **The player wants to hear it:** send `keep: true` on that preset. The take is saved in Library, DI and reamps, in full stereo quality, to play or download.
 
 ## What the numbers mean
@@ -23,6 +23,13 @@
 | `lufs`             | Loudness before Even out. Do not balance presets with it                                                   |
 
 Regions: rumble below 80 Hz, lows to 200, low_mids to 500, mids to 1200, high_mids to 2500, presence to 5000, fizz to 10000, air above.
+
+## How hard it is played
+
+Gates, compressors and amp gain depend on the level that reaches them. Oxidal therefore plays a recording as hard as the player's guitar would:
+
+- **Recorded on Oxidal:** it gets the trim of its guitar, so soft playing stays soft.
+- **Sent or imported:** nobody knows its guitar, so its hardest peak is set to -18 dBFS. This is where Measure strum puts a hard strum. A very quiet file is raised by 24 dB at most.
 
 ## What is usual
 

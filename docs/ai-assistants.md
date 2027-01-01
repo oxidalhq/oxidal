@@ -195,6 +195,12 @@ The newest recording is used unless you name another. Without one, Oxidal plays
 its test phrase. A song's guitar part is a guide, not an exact target: it holds
 other notes, studio processing and traces of other instruments.
 
+A take recorded on Oxidal keeps its real level, and any other recording is set
+so that its hardest peak is at −18 dBFS, where
+[Measure strum](audio.md#guitars) puts a hard strum. A very quiet file is
+raised by 24 dB at most. A blind audition does not do this: it plays an
+imported recording at its own level.
+
 ## Compare three sounds
 
 Open **Library → DI and reamps → Blind audition**. Use a clean dry recording.
