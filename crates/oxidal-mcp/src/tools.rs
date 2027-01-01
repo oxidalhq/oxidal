@@ -103,14 +103,63 @@ fn short(s: &str, most: usize) -> String {
         format!("{}…", flat.chars().take(most).collect::<String>())
     }
 }
+/// Words that say nothing about what is looked for.
+const FILLER: [&str; 30] = [
+    "a", "an", "and", "are", "at", "be", "can", "for", "from", "get", "guitar", "in", "is", "it",
+    "like", "make", "me", "my", "of", "on", "or", "some", "sound", "that", "the", "to", "too",
+    "want", "when", "with",
+];
+/// A short word such as "od" is inside many others, so it must start one.
+fn has_word(hay: &str, word: &str) -> bool {
+    word.chars().count() > 3 && hay.contains(word)
+        || hay
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|w| w.starts_with(word) || word.len() == 3 && w.ends_with(word))
+}
 /// How many of the words appear, so one word that is missing does not hide a match.
 fn score(haystack: &str, query: &str) -> usize {
     let hay = haystack.to_lowercase();
-    query
-        .to_lowercase()
+    let query = query.to_lowercase();
+    let words: Vec<&str> = query
         .split(|c: char| !c.is_alphanumeric())
-        .filter(|w| w.len() > 1 && hay.contains(w))
+        .filter(|w| w.len() > 1)
+        .collect();
+    let telling = words.iter().any(|w| !FILLER.contains(w));
+    words
+        .into_iter()
+        .filter(|w| !(telling && FILLER.contains(w)) && has_word(&hay, w))
         .count()
+}
+/// How well an effect fits the words. Its name and type say more than a mention
+/// in the description. Oxidal's own effects also have the words players use.
+fn effect_score(plugin: &Value, query: &str) -> usize {
+    let about = |words: &str| {
+        let parts = [text(plugin, "name"), text(plugin, "category"), words];
+        score(&parts.join(" "), query)
+    };
+    let named = 3 * about("");
+    let said = guide::own(text(plugin, "uri")).and_then(|n| guide::PEDALS[n]["words"].as_str());
+    // The description of a stereo version is often the shorter one, so it must
+    // not decide between the two when the words already fit.
+    match said.map(|words| (about(words), score(words, query))) {
+        Some((fits, said)) if fits > 0 => fits + named + 2 * said,
+        _ => {
+            about(&format!(
+                "{} {}",
+                text(plugin, "author"),
+                text(plugin, "comment")
+            )) + named
+        }
+    }
+}
+/// Best first, then Oxidal's own, then the stereo version.
+fn effect_order(points: usize, plugin: &Value) -> impl Ord + use<> {
+    let uri = text(plugin, "uri");
+    (
+        std::cmp::Reverse(points),
+        !uri.starts_with("urn:oxidal:"),
+        uri.ends_with("#mono"),
+    )
 }
 /// Best first. An exact name stands alone, and results that match only a word or
 /// two of a longer question are left out.
@@ -792,32 +841,14 @@ impl Tools {
                 .iter()
                 .flatten()
                 .filter_map(|p| {
-                    let all = format!(
-                        "{} {} {} {}",
-                        text(p, "name"),
-                        text(p, "category"),
-                        text(p, "author"),
-                        text(p, "comment")
-                    );
-                    // The name and type say more than a mention in the description.
-                    let points = score(&all, query)
-                        + 3 * score(
-                            &format!("{} {}", text(p, "name"), text(p, "category")),
-                            query,
-                        );
+                    let points = effect_score(p, query);
                     if (!query.is_empty() && points == 0) || recipe::plugin_problem(p).is_some() {
                         return None;
                     }
                     Some((points, p))
                 })
                 .collect();
-            found.sort_by_key(|(points, p)| {
-                (
-                    std::cmp::Reverse(*points),
-                    !text(p, "uri").starts_with("urn:oxidal:"),
-                    text(p, "uri").ends_with("#mono"),
-                )
-            });
+            found.sort_by_key(|(points, p)| effect_order(*points, p));
             let most_points = found.first().map_or(0, |(points, _)| *points);
             found.retain(|(points, _)| points * 2 >= most_points);
             let total = found.len();
@@ -837,6 +868,8 @@ impl Tools {
                 let mut entry = json!({"effect": p["uri"], "name": p["name"], "type": p["category"], "maker": p["author"], "about": about, "in_oxidal_presets": guide::EFFECTS[text(p, "uri")], "controls": controls});
                 if let Some(facts) = own.and_then(|name| guide::PEDALS.get(name)) {
                     entry["facts"] = facts.clone();
+                    // Only for the search.
+                    entry["facts"].as_object_mut().map(|all| all.remove("words"));
                 }
                 entry
             }).collect::<Vec<_>>()}),
@@ -884,18 +917,12 @@ impl Tools {
                 .iter()
                 .flatten()
                 .filter(|p| recipe::plugin_problem(p).is_none())
-                .map(|p| {
-                    let named = format!("{} {}", text(p, "name"), text(p, "category"));
-                    (score(&named, query), p)
-                })
+                .map(|p| (effect_score(p, query), p))
                 .filter(|(points, _)| *points > 0)
                 .collect();
-            effects.sort_by_key(|(points, p)| {
-                (
-                    std::cmp::Reverse(*points),
-                    !text(p, "uri").starts_with("urn:oxidal:"),
-                )
-            });
+            effects.sort_by_key(|(points, p)| effect_order(*points, p));
+            let most_points = effects.first().map_or(0, |(points, _)| *points);
+            effects.retain(|(points, _)| points * 2 >= most_points);
             effects.truncate(8);
             answer["effects"] = effects
                 .iter()
@@ -2757,6 +2784,51 @@ mod checkpoint_tests {
             let why = tools.edit_preset(&args).unwrap_err();
             assert!(!why.contains("saved again"), "{why}");
         }
+    }
+
+    #[test]
+    fn effects_are_found_by_the_words_players_use() {
+        // The real names, types and descriptions, as the device lists them.
+        let all: Value = serde_json::from_str(include_str!(
+            "../../../packages/ui/src/patterns/oxidal-effects.fixture.json"
+        ))
+        .unwrap();
+        let first = |query: &str| {
+            let mut found: Vec<_> = all
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|p| (effect_score(p, query), p))
+                .filter(|(points, _)| *points > 0)
+                .collect();
+            found.sort_by_key(|(points, p)| effect_order(*points, p));
+            found
+                .first()
+                .map_or("nothing", |(_, p)| text(p, "name"))
+                .to_owned()
+        };
+        for (query, name) in [
+            ("hiss between notes", "Oxidal Gate (Stereo)"),
+            ("noise gate", "Oxidal Gate (Stereo)"),
+            ("mains hum", "Oxidal Hum (Stereo)"),
+            ("single coil buzz", "Oxidal Hum (Stereo)"),
+            ("uneven picking", "Oxidal Compressor (Stereo)"),
+            ("compression", "Oxidal Compressor (Stereo)"),
+            ("squash", "Oxidal Compressor (Stereo)"),
+            ("muddy", "Oxidal EQ (Stereo)"),
+            ("equalizer", "Oxidal EQ (Stereo)"),
+            ("lost in the band", "Oxidal EQ (Stereo)"),
+            ("crunch", "Oxidal Overdrive (Stereo)"),
+            ("od", "Oxidal Overdrive (Stereo)"),
+            ("shimmer reverb", "Oxidal Bloom (Stereo)"),
+            ("slapback delay", "Oxidal Echo (Stereo)"),
+            ("chorus", "Oxidal Motion (Stereo)"),
+            ("auto wah", "Oxidal Wah (Stereo)"),
+        ] {
+            assert_eq!(first(query), name, "{query}");
+        }
+        assert_eq!(score("A model of a good wood amp", "od"), 0);
+        assert_eq!(score("Autowah", "wah"), 1);
     }
 
     #[test]

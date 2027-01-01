@@ -1,5 +1,6 @@
 {
   "fuzz": {
+    "words": "fuzz fuzzy distortion saturation sputter velcro square",
     "kind": "gain",
     "place": "before the amp",
     "latency": "none",
@@ -10,6 +11,7 @@
     "first_controls": ["drive", "level", "tone"]
   },
   "wah": {
+    "words": "wah auto wah envelope filter vocal quack funk",
     "kind": "filter",
     "place": "before drive and the amp",
     "latency": "none",
@@ -20,6 +22,7 @@
     "first_controls": ["movement", "position", "depth"]
   },
   "filter": {
+    "words": "harsh fizz fizzy rumble boomy low cut high cut pass tone",
     "kind": "tone",
     "place": "after the cabinet",
     "latency": "none",
@@ -30,6 +33,7 @@
     "first_controls": ["high_cut", "low_cut"]
   },
   "gate": {
+    "words": "noise hiss hum buzz gate suppressor silence quiet between notes stops",
     "kind": "noise",
     "place": "before the drive and amp, after Hum, before delay and reverb; after a drive only when that block adds noise itself",
     "latency": "none",
@@ -40,6 +44,7 @@
     "first_controls": ["threshold", "depth", "release"]
   },
   "swell": {
+    "words": "swell volume fade violin pad attack",
     "kind": "dynamics",
     "place": "before the amp, or before delay",
     "latency": "none",
@@ -50,6 +55,7 @@
     "first_controls": ["time", "threshold", "sensitivity"]
   },
   "sustain": {
+    "words": "sustain infinite drone hold feedback",
     "kind": "dynamics",
     "place": "before drive and the amp",
     "latency": "none",
@@ -60,6 +66,7 @@
     "first_controls": ["drive", "mode", "level"]
   },
   "pitch": {
+    "words": "pitch transpose semitones drop tune detune harmony capo",
     "kind": "pitch",
     "place": "before the amp",
     "latency": "Adds latency, which the plugin reports. Oxidal lines up parallel paths around it.",
@@ -69,6 +76,7 @@
     "first_controls": ["semitones", "mix", "window"]
   },
   "motion": {
+    "words": "chorus flanger phaser vibe rotary leslie tremolo vibrato modulation",
     "kind": "modulation",
     "place": "phaser and vibe before the amp; chorus, rotary and tremolo after the cabinet",
     "latency": "none",
@@ -78,6 +86,7 @@
     "first_controls": ["mode", "rate", "depth"]
   },
   "echo": {
+    "words": "echo delay repeats slapback tape analog ambient",
     "kind": "delay",
     "place": "after the cabinet, before reverb",
     "latency": "none",
@@ -87,6 +96,7 @@
     "first_controls": ["mix", "time", "feedback"]
   },
   "bloom": {
+    "words": "reverb room hall plate spring shimmer ambient space cloud",
     "kind": "reverb",
     "place": "last",
     "latency": "none",
@@ -96,6 +106,7 @@
     "first_controls": ["mix", "decay", "lowcut"]
   },
   "hold": {
+    "words": "hold freeze drone pad sustain",
     "kind": "freeze",
     "place": "before other effects with focus at 80, or last with focus at 0",
     "latency": "none",
@@ -106,6 +117,7 @@
     "first_controls": ["hold", "level", "focus"]
   },
   "moment": {
+    "words": "loop looper glitch granular texture stutter",
     "kind": "looper",
     "place": "after the cabinet",
     "latency": "none",
@@ -116,6 +128,7 @@
     "first_controls": ["loopmode", "length", "mix"]
   },
   "compressor": {
+    "words": "compressor compression squash squeeze even uneven dynamics punch limiter sustain volume picking",
     "kind": "dynamics",
     "place": "before drive and the amp, after a gate",
     "latency": "none",
@@ -126,6 +139,7 @@
     "first_controls": ["amount", "attack", "level"]
   },
   "eq": {
+    "words": "eq equalizer equaliser parametric mids midrange scoop scooped muddy mud boomy boxy thin harsh dull lost band tone",
     "kind": "tone",
     "place": "after the cabinet for the finished tone, or before a drive or amp to change what distorts",
     "latency": "none",
@@ -136,6 +150,7 @@
     "first_controls": ["low_mid", "high_mid", "level"]
   },
   "overdrive": {
+    "words": "overdrive od drive crunch boost breakup grit distortion tighten",
     "kind": "gain",
     "place": "before the amp, after wah, sustain and swell",
     "latency": "none",
@@ -146,6 +161,7 @@
     "first_controls": ["drive", "body", "level"]
   },
   "hum": {
+    "words": "hum mains buzz noise earth ground single coil 50 60 hz",
     "kind": "noise",
     "place": "first, before any gate, drive, fuzz or amp",
     "latency": "none",
