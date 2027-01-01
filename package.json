@@ -16,6 +16,7 @@
     "contract:generate": "node scripts/contract.mjs",
     "contract:check": "node scripts/contract.mjs --check",
     "hooks:install": "node scripts/commits.mjs install",
+    "push:main": "node scripts/push-main.mjs",
     "test:tooling": "node --test scripts/*.test.mjs",
     "release:dry-run": "rust-script scripts/release.rs check-versions",
     "workflows:check": "rust-script scripts/release.rs check-workflows",

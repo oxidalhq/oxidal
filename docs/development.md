@@ -10,6 +10,20 @@ Use the pinned Node 22.21.0, pnpm 10.32.1 and Rust 1.95.0 toolchains. `pnpm boot
 
 Commits use a single Conventional Commit title, at most 100 characters, with no body. Use a GitHub noreply identity when personal email privacy is required. Stage and review only product files. Repository boundary checks reject private workspace paths and obvious credentials/local paths; they supplement review and are not a comprehensive secret detector.
 
+## Push to main
+
+```sh
+pnpm push:main
+```
+
+Use this instead of `git push`. A Mac cannot run the Linux audio engine, and the pre-push hook does not run the browser tests, so a commit that passes locally can still fail on GitHub. The command:
+
+1. runs the pre-push hook, then sends the commit to a temporary `check/` branch. A plain `git push` connects first, and GitHub can close that connection while the hook runs;
+2. waits for every check in the [CI workflow](../.github/workflows/ci.yml), which takes about 45 minutes; and
+3. moves `main` to that commit and deletes the branch.
+
+If a check fails, the command names it at once and `main` stays as it is. Fix it, commit, and run the command again. If a runner failed rather than the code, use **Re-run failed jobs** on GitHub and run the command again for the same commit. A `check/` branch never makes a release. `main` runs the checks once more, because it tests the files it releases.
+
 ## Releases
 
 The [CI workflow](../.github/workflows/ci.yml) runs every check and build. On `main` it can also publish a release from the same files. Oxidal has one version for the Rust workspace, web packages, native effects and OS.

@@ -8,7 +8,8 @@ on:
   workflow_dispatch:
   pull_request:
   push:
-    branches: [main]
+    # `pnpm push:main` checks a commit on check/ before main moves to it.
+    branches: [main, 'check/**']
   schedule:
     - cron: '23 15 * * 0'
 permissions:
@@ -21,7 +22,7 @@ jobs:
     name: Choose version
     # On main this waits for a release in progress, so its tag is counted.
     concurrency:
-      group: ${{ github.event_name == 'push' && 'release' || format('ci-version-{0}-{1}', github.event_name, github.ref) }}
+      group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'release' || format('ci-version-{0}-{1}', github.event_name, github.ref) }}
       cancel-in-progress: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 360

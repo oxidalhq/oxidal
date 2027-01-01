@@ -656,6 +656,7 @@ if (mode === 'bootstrap') {
       'scripts/markdown.test.mjs',
       'scripts/commits.test.mjs',
       'scripts/import-order.test.mjs',
+      'scripts/push-main.test.mjs',
     ]);
     run('node', ['scripts/dependencies.mjs']);
     if (process.env.OXIDAL_SKIP_E2E === '1')
