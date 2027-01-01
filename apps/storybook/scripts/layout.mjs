@@ -293,7 +293,11 @@ for (const [device, mode] of CONTRAST.filter(
   ([name]) => !selectedDevice || name === selectedDevice,
 )) {
   const [, width, height] = WIDTHS.find(([name]) => name === device);
-  const context = await browser.newContext({ viewport: { width, height } });
+  // Reduced motion: a colour that is still fading in fails a check it should pass.
+  const context = await browser.newContext({
+    viewport: { width, height },
+    reducedMotion: 'reduce',
+  });
   const page = await context.newPage();
   for (const story of stories) {
     await openStory(page, story.id, mode);
