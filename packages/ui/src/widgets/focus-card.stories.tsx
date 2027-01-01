@@ -6,11 +6,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
 import { expect, within } from 'storybook/test';
 
+import { pluginBlock, plugins } from '../focus/plugin-model';
 import { type GlyphKey, glyphs } from '../lib/block-glyphs';
 import { useBlockStyle } from '../lib/block-style';
 import { CAPTURE_PICTURES } from '../lib/capture-picture';
 import { cn } from '../lib/cn';
 import { OXIDAL_EFFECT_IDS } from '../lib/oxidal-art';
+import { OXIDAL_EFFECTS } from '../lib/oxidal-effects';
 import { BlockGlyph } from './block-glyph';
 import { BlockStyleSetting } from './block-style-menu';
 import { CaptureArt } from './capture-art';
@@ -269,7 +271,9 @@ export const EffectArtwork: Story = {
                 }
               >
                 <FocusCard
-                  name={'Oxidal ' + id[0]!.toUpperCase() + id.slice(1)}
+                  name={
+                    'Oxidal ' + OXIDAL_EFFECTS.find((e) => e.id === id)!.name
+                  }
                   brand="oxidal"
                   art={id}
                   enabled={id !== 'pitch'}
@@ -292,6 +296,84 @@ export const EffectArtwork: Story = {
     await expect(
       canvasElement.querySelectorAll('[data-block] [data-art]'),
     ).toHaveLength(OXIDAL_EFFECT_IDS.length);
+  },
+};
+
+const pedals = OXIDAL_EFFECTS.map(({ id, name, kind, glyph }) => {
+  const plugin = plugins.find(
+    ({ uri }) => uri === `urn:oxidal:plugin:${id}#stereo`,
+  )!;
+  return {
+    id,
+    name: `Oxidal ${name} (Stereo)`,
+    category: kind,
+    drawing: glyph,
+    knobs: pluginBlock(plugin, id)
+      .controls.filter((control) => control.main)
+      .map(({ id, label, value, unit, min, max }) => ({
+        symbol: id,
+        label,
+        value: `${Math.round(value * 10) / 10} ${unit ?? ''}`.trim(),
+        varies: false,
+        at: (value - min) / (max - min),
+      })),
+  };
+});
+
+/** Every Oxidal effect at its defaults, one bypassed, in the chosen style. */
+function Pedals() {
+  const gear = useBlockStyle() === 'gear';
+  return (
+    <div className="mx-auto grid max-w-5xl gap-6 p-6">
+      <BlockStyleSetting />
+      <div className="focus-rig">
+        <div
+          className={cn(
+            'focus-stage flex flex-wrap justify-center',
+            gear ? 'gap-x-24 gap-y-28 px-10 pb-20' : 'gap-5',
+          )}
+          style={
+            {
+              '--rf-card-width': '224px',
+              '--rf-card-height': '136px',
+            } as React.CSSProperties
+          }
+        >
+          {pedals.map(({ id, knobs, ...pedal }) => (
+            <div key={id} data-block={id} className="relative">
+              <button
+                type="button"
+                aria-pressed={false}
+                className="relative border"
+              >
+                <FocusCard
+                  {...pedal}
+                  brand="oxidal"
+                  detail="Oxidal"
+                  art={OXIDAL_EFFECT_IDS.find((art) => art === id)}
+                  icon={<BlockGlyph glyph={pedal.drawing} />}
+                  readings={knobs.slice(0, 2)}
+                  knobs={knobs}
+                  enabled={id !== 'sustain'}
+                  pin={-1}
+                />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Every Oxidal effect as gear. The menu also shows Plain and Pictures. */
+export const OxidalPedals: Story = {
+  ...AsGear,
+  render: () => <Pedals />,
+  play: async ({ canvasElement }) => {
+    const shapes = canvasElement.querySelectorAll('[data-slot="gear-shape"]');
+    await expect(shapes).toHaveLength(OXIDAL_EFFECTS.length);
+    await expect(OXIDAL_EFFECTS).toHaveLength(OXIDAL_EFFECT_IDS.length);
   },
 };
 
