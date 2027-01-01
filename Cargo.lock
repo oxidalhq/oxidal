@@ -902,7 +902,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "oxidal-api"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "async-stream",
  "axum",
@@ -936,7 +936,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-audio"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "alsa",
  "libc",
@@ -948,7 +948,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-bloom"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -956,7 +956,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-compressor"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -964,7 +964,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-control"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-graph",
  "schemars",
@@ -973,7 +973,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-debug"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "nix",
  "oxidal-device",
@@ -986,7 +986,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-device"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "schemars",
  "serde",
@@ -997,11 +997,11 @@ dependencies = [
 
 [[package]]
 name = "oxidal-dsp"
-version = "1.0.0"
+version = "1.11.0"
 
 [[package]]
 name = "oxidal-echo"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1009,7 +1009,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-engine"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-audio",
  "oxidal-graph",
@@ -1024,7 +1024,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-eq"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1032,7 +1032,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-filter"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1040,7 +1040,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-fuzz"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1048,7 +1048,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-gate"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1056,7 +1056,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-graph"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "schemars",
  "serde",
@@ -1064,7 +1064,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-hum"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1072,7 +1072,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-lv2"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-audio",
  "oxidal-control",
@@ -1088,11 +1088,11 @@ dependencies = [
 
 [[package]]
 name = "oxidal-lv2-plugin"
-version = "1.0.0"
+version = "1.11.0"
 
 [[package]]
 name = "oxidal-mcp"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "serde_json",
  "ureq",
@@ -1100,7 +1100,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-moment"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1108,7 +1108,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-motion"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1116,7 +1116,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-nam"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "allocation-counter",
  "serde",
@@ -1125,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-overdrive"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1133,21 +1133,21 @@ dependencies = [
 
 [[package]]
 name = "oxidal-pitch"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-pitch-core",
 ]
 
 [[package]]
 name = "oxidal-pitch-core"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "allocation-counter",
 ]
 
 [[package]]
 name = "oxidal-presets"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "nix",
  "oxidal-audio",
@@ -1161,7 +1161,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-release"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "serde_json",
  "sha2",
@@ -1169,7 +1169,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-splitter"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "schemars",
  "serde",
@@ -1178,7 +1178,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-sustain"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
@@ -1186,7 +1186,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-tone3000"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-audio",
  "oxidal-presets",
@@ -1198,7 +1198,7 @@ dependencies = [
 
 [[package]]
 name = "oxidal-wah"
-version = "1.0.0"
+version = "1.11.0"
 dependencies = [
  "oxidal-dsp",
  "oxidal-lv2-plugin",
