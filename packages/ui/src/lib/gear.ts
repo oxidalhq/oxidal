@@ -121,6 +121,40 @@ export const gearCard = (phone = false) => {
     below: phone ? 72 : 80,
   };
 };
+/** A name's largest size, which it has while the whole rig is in view. */
+const NAME_PX = 22;
+/** A path's label above the next card, and the word Bypass. Bypass always has
+ * its room, so a scene that turns a block off never moves the map. */
+const NAME_EXTRA = 62;
+const widths = new Map<string, number>();
+function wide(text: string) {
+  let width = widths.get(text);
+  if (width === undefined) {
+    const pen =
+      typeof OffscreenCanvas === 'undefined'
+        ? null
+        : new OffscreenCanvas(1, 1).getContext('2d');
+    if (pen)
+      pen.font = `600 ${NAME_PX}px ${getComputedStyle(document.body).fontFamily}`;
+    width = pen?.measureText(text).width ?? text.length * NAME_PX * 0.56;
+    widths.set(text, width);
+  }
+  return width;
+}
+/** The room a name needs below its gear: one to three lines. */
+export function gearNameRoom(name: string, cardWidth: number) {
+  const room = cardWidth + 16;
+  let lines = 1;
+  let line = '';
+  for (const word of name.replace(/^Oxidal /, '').split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && wide(next) > room) {
+      lines += 1;
+      line = word;
+    } else line = next;
+  }
+  return Math.ceil(Math.min(3, lines) * NAME_PX * 1.15) + NAME_EXTRA;
+}
 /** From the middle of a piece of gear to where its cable plugs in. */
 export const gearHalf = (kind: GearKind, scale: number) =>
   (SIZE[kind].w / 2 + 5) * scale;

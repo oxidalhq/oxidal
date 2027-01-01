@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 
 import { edgeShape, layoutGraph } from './chain-graph';
 import { focusGraph } from './focus-graph';
-import { blockGear, gearCard, gearHalf } from './gear';
+import { blockGear, gearCard, gearHalf, gearNameRoom } from './gear';
 
 it('draws every kind of TONE3000 gear as what it is, and a plug-in as a pedal', () => {
   const kind = (glyph?: Parameters<typeof blockGear>[0]['glyph']) =>
@@ -51,4 +51,39 @@ it('plugs links into the gear itself and leaves room for the names', () => {
   expect((c!.row - a!.row) * 120).toBeGreaterThanOrEqual(
     card.height + card.below,
   );
+});
+
+/** A label above a path, its gap to the card, and a name of any length. */
+it('gives a long name its lines and moves only the paths below it', () => {
+  const card = gearCard();
+  const long =
+    '1966 Marshall 1962 Bluesbreaker (JTM45) with G12 Alnico - CRUNCH';
+  const short = gearNameRoom('Echo', card.width);
+  const tall = gearNameRoom(long, card.width);
+  expect(tall - short).toBeGreaterThanOrEqual(44);
+  expect(gearNameRoom(`${long} ${long}`, card.width)).toBe(tall);
+  const rows = (names: string[]) => {
+    const { graph } = focusGraph(
+      {
+        nodes: names.map((name, lane) => ({
+          id: name + lane,
+          kind: 'block' as const,
+          name,
+          col: 1,
+          row: lane,
+          lane,
+          below: gearNameRoom(name, card.width),
+        })),
+        edges: [],
+        cardSize: card,
+      },
+      {},
+    );
+    return graph.nodes.map((n) => n.row * 120);
+  };
+  const usual = rows(['Echo', 'Echo', 'Echo']);
+  const one = rows(['Echo', long, 'Echo']);
+  expect(one[1]).toBe(usual[1]);
+  expect(one[2]! - usual[2]!).toBeCloseTo(tall - short);
+  expect(one[2]! - one[1]!).toBeGreaterThanOrEqual(card.height + tall);
 });
