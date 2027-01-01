@@ -30,6 +30,8 @@ pub enum Listen {
         stream: Box<oxidal_audio::StreamConfig>,
         /// None plays the built-in test phrase.
         guitar: Option<Clip>,
+        /// How hard the test phrase is played, as its peak in dBFS.
+        phrase_peak_db: f32,
     },
     Audio {
         clip: Clip,
@@ -58,6 +60,16 @@ fn db(power: f64) -> f64 {
 }
 fn tenth(x: f64) -> f64 {
     (x * 10.0).round() / 10.0
+}
+
+/// The hardest sample in dBFS.
+#[cfg(any(feature = "native", test))]
+fn peak_dbfs(samples: &[[f32; 2]]) -> f64 {
+    let peak = samples
+        .iter()
+        .flatten()
+        .fold(0.0f64, |m, x| m.max(f64::from(x.abs())));
+    db(peak * peak)
 }
 
 /// In-place radix-2 transform of a power-of-two length.
@@ -227,7 +239,8 @@ fn read(clip: &Clip) -> Result<Vec<[f32; 2]>, String> {
     if !(1..=2).contains(&clip.channels)
         || !(8000..=192_000).contains(&clip.rate)
         || !(1.0..=MOST).contains(&clip.seconds)
-        || !(-40.0..=40.0).contains(&clip.gain_db)
+        // The lowest guitar trim with very soft playing on top still fits.
+        || !(-60.0..=40.0).contains(&clip.gain_db)
         || clip.start.is_some_and(|s| !s.is_finite() || s < 0.0)
     {
         return Err("Choose 1 to 20 seconds of mono or stereo audio".into());
@@ -306,6 +319,7 @@ pub fn listen(root: &std::path::Path, request: Listen) -> Result<Heard, String> 
             target,
             mut stream,
             guitar,
+            phrase_peak_db,
         } => {
             let rate = stream.input.sample_rate;
             // A device set to mono would hide the width and what mono loses.
@@ -324,7 +338,7 @@ pub fn listen(root: &std::path::Path, request: Listen) -> Result<Heard, String> 
                 super::Request {
                     target,
                     stream: *stream,
-                    peak_db: -18.0,
+                    peak_db: phrase_peak_db,
                     // The meter skips its settling second.
                     seconds: length.map_or(8.0, |frames| {
                         (frames as f32 / rate as f32 + TAIL - 1.0).max(1.0)
@@ -341,6 +355,9 @@ pub fn listen(root: &std::path::Path, request: Listen) -> Result<Heard, String> 
             let mut out = describe(&samples, rate, length.unwrap_or(samples.len()))?;
             out["lufs"] = tenth(f64::from(levels[0])).into();
             out["rate"] = rate.into();
+            // What really went in, so that runs at different levels can be compared.
+            let input = dry.as_deref().map_or(f64::from(phrase_peak_db), peak_dbfs);
+            out["input_peak_dbfs"] = tenth(input).into();
             if let Some(dry) = dry {
                 // How much the rig evens out the playing: drive and compression.
                 let punch = |v: &serde_json::Value| v["punch_db"].as_f64().unwrap_or(0.0);
@@ -448,6 +465,15 @@ mod tests {
         assert_eq!(samples.len(), 144_000);
         assert!(heard["regions_db"]["presence"].as_f64().unwrap() > -0.1);
         assert!(heard.get("pause_noise_db").is_none());
+        // The gain is in the samples, so the reported level is what the rig gets.
+        for (gain_db, peak) in [(0.0, -10.5), (-48.0, -58.5), (6.0, -4.5)] {
+            let played = read(&Clip {
+                gain_db,
+                ..clip(None)
+            })
+            .unwrap();
+            assert_eq!(tenth(peak_dbfs(&played)), peak);
+        }
         assert!(
             listen(
                 root,

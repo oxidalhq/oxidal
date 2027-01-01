@@ -38,6 +38,9 @@ pub(super) enum Request {
         scene: Option<String>,
         /// A DI recording. None plays the built-in test phrase.
         recording: Option<String>,
+        /// Plays this much harder, or softer below 0, in dB.
+        #[serde(default)]
+        playing_db: f32,
         #[serde(default = "usual")]
         seconds: f32,
         /// Keeps the processed take in the Library under this title.
@@ -89,6 +92,9 @@ fn stored(store: &Store, id: &str, rate: Option<u32>) -> Result<Clip, String> {
         gain_db: 0.0,
     })
 }
+
+/// Softest and hardest playing that can be asked for, in dB.
+const PLAYING: std::ops::RangeInclusive<f32> = -24.0..=6.0;
 
 fn recording(store: &Store, id: &str) -> Result<MediaManifest, String> {
     store
@@ -194,6 +200,7 @@ fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::
             revision,
             scene,
             recording,
+            playing_db,
             seconds,
             ..
         } => {
@@ -202,9 +209,11 @@ fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::
             if let Some(id) = recording {
                 held.push(lease(&id)?);
                 let guitars = shared.guitars.current().guitars;
+                let clip = calibrated(&guitars, store()?, &id, stream.input.sample_rate)?;
                 played = Some(Clip {
                     seconds,
-                    ..calibrated(&guitars, store()?, &id, stream.input.sample_rate)?
+                    gain_db: clip.gain_db + playing_db,
+                    ..clip
                 });
             }
             let target = Target::Scene { revision, scene };
@@ -213,6 +222,7 @@ fn plan(shared: &Shared, request: Request) -> Result<(Listen, Vec<crate::media::
                     target,
                     stream: Box::new(stream),
                     guitar: played,
+                    phrase_peak_db: INPUT_LEVEL_PEAK_DB + playing_db,
                 },
                 held,
             )
@@ -272,6 +282,14 @@ pub(super) async fn listen(
     let Ok(Json(request)) = body else {
         return failure(StatusCode::BAD_REQUEST, "Choose a preset or a song");
     };
+    if let Request::Rig { playing_db, .. } = &request
+        && !PLAYING.contains(playing_db)
+    {
+        return failure(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "playing_db is -24 to 6. 0 is a hard strum, and -10 is soft playing.",
+        );
+    }
     if let Some(reason) = shared.protect.refuse(false) {
         return crate::protect::locked(reason).into_response();
     }

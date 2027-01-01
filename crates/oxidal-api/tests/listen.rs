@@ -108,7 +108,7 @@ async fn a_recording_is_played_as_hard_as_a_calibrated_guitar() {
     std::fs::write(
         &worker,
         format!(
-            "#!/bin/sh\n[ \"$1\" = --listen ] || exit 1\ncat > '{}'\nprintf '{{\"Ok\":{{\"rate\":48000}}}}\\n'\n",
+            "#!/bin/sh\n[ \"$1\" = --listen ] || exit 1\ncat > '{}'\nprintf '{{\"Ok\":{{\"rate\":48000,\"input_peak_dbfs\":-28.0}}}}\\n'\n",
             asked.display()
         ),
     )
@@ -204,13 +204,22 @@ async fn a_recording_is_played_as_hard_as_a_calibrated_guitar() {
             Some(3.5),
         ),
     ] {
-        let body =
-            json!({"kind": "rig", "revision": revision, "recording": recording, "seconds": 2});
-        let (status, heard) = ask(&app, "POST", "listen", body).await;
-        assert_eq!(status, 200, "{name}: {heard}");
-        let sent: Value = serde_json::from_slice(&std::fs::read(&asked).unwrap()).unwrap();
-        let gain = sent["guitar"]["gain_db"].as_f64().unwrap();
-        assert!((gain - listening).abs() < 0.01, "{name}: {gain}");
+        for playing in [0.0, -10.0, 6.0] {
+            let mut body =
+                json!({"kind": "rig", "revision": revision, "recording": recording, "seconds": 2});
+            if playing != 0.0 {
+                body["playing_db"] = json!(playing);
+            }
+            let (status, heard) = ask(&app, "POST", "listen", body).await;
+            assert_eq!(status, 200, "{name}: {heard}");
+            assert_eq!(heard["input_peak_dbfs"], -28.0);
+            let sent: Value = serde_json::from_slice(&std::fs::read(&asked).unwrap()).unwrap();
+            let gain = sent["guitar"]["gain_db"].as_f64().unwrap();
+            assert!(
+                (gain - listening - playing).abs() < 0.01,
+                "{name} at {playing}: {gain}"
+            );
+        }
         let (status, checked) = ask(
             &app,
             "POST",
@@ -226,6 +235,26 @@ async fn a_recording_is_played_as_hard_as_a_calibrated_guitar() {
             None => assert_eq!(status, 409, "{name}: {checked}"),
         }
     }
+
+    // Without a recording, the test phrase is played softer or harder.
+    for (playing, peak) in [(0.0, -18.0), (-10.0, -28.0), (-24.0, -42.0), (6.0, -12.0)] {
+        let body = json!({"kind": "rig", "revision": revision, "playing_db": playing});
+        assert_eq!(ask(&app, "POST", "listen", body).await.0, 200);
+        let sent: Value = serde_json::from_slice(&std::fs::read(&asked).unwrap()).unwrap();
+        assert_eq!(sent["guitar"], Value::Null);
+        assert_eq!(sent["phrase_peak_db"], peak);
+    }
+    std::fs::remove_file(&asked).unwrap();
+    for playing in [-24.1, 6.1, 1e30] {
+        let body = json!({"kind": "rig", "revision": revision, "playing_db": playing});
+        let (status, refused) = ask(&app, "POST", "listen", body).await;
+        assert_eq!(status, 422);
+        assert!(
+            refused["error"].as_str().unwrap().contains("-24 to 6"),
+            "{refused}"
+        );
+    }
+    assert!(!asked.exists(), "nothing may be played after a refusal");
     drop(app);
     std::fs::remove_dir_all(root).unwrap();
 }

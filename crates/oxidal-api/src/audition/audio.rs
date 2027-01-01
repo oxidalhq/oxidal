@@ -387,6 +387,7 @@ pub(super) fn render(
             },
             stream: Box::new(stream),
             guitar: Some(plan.clip.clone()),
+            phrase_peak_db: calibration::INPUT_LEVEL_PEAK_DB,
         };
         let bytes = serde_json::to_vec(&request).map_err(|err| err.to_string())?;
         let runtime = tokio::runtime::Handle::try_current()

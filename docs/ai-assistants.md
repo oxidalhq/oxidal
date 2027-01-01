@@ -198,8 +198,14 @@ other notes, studio processing and traces of other instruments.
 A take recorded on Oxidal keeps its real level, and any other recording is set
 so that its hardest peak is at −18 dBFS, where
 [Measure strum](audio.md#guitars) puts a hard strum. A very quiet file is
-raised by 24 dB at most. A blind audition does not do this: it plays an
+raised by 24 dB at most. Ask, for example, "Does the gate still open when I play
+softly?" to have the same recording played softer. The answer names the peak
+that went into the preset. A blind audition does not do this: it plays an
 imported recording at its own level.
+
+Over HTTP, `POST /api/v1/listen` takes `playing_db` from −24 to 6 for a preset.
+The default is 0. The answer has the peak of the passage that was played, after
+the trim and `playing_db`, as `input_peak_dbfs`.
 
 ## Compare three sounds
 

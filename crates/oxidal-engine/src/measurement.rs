@@ -523,6 +523,40 @@ mod tests {
         };
         let quiet = render(-24.0);
         let loud = render(-18.0);
+        // Listening plays the same phrase, or a recording, at the asked level.
+        let file = root.join("note.f32");
+        let note: Vec<u8> = (0..96_000)
+            .map(|i| (std::f32::consts::TAU * 440.0 * i as f32 / 48_000.0).sin() * 0.5)
+            .flat_map(f32::to_le_bytes)
+            .collect();
+        std::fs::write(&file, note).unwrap();
+        let heard = |phrase_peak_db, gain_db: Option<f32>| {
+            let request = listen::Listen::Rig {
+                target: Target::Scene {
+                    revision: revision.clone(),
+                    scene: None,
+                },
+                stream: Box::new(stream.clone()),
+                guitar: gain_db.map(|gain_db| listen::Clip {
+                    file: file.clone(),
+                    rate: 48_000,
+                    channels: 1,
+                    start: None,
+                    seconds: 2.0,
+                    gain_db,
+                }),
+                phrase_peak_db,
+            };
+            let (report, _) = listen::listen(&root, request).unwrap();
+            ["input_peak_dbfs", "lufs"].map(|key| report[key].as_f64().unwrap())
+        };
+        let ([hard, hard_lufs], [soft, soft_lufs]) = (heard(-18.0, None), heard(-28.0, None));
+        assert_eq!([hard, soft], [-18.0, -28.0]);
+        assert!((hard_lufs - soft_lufs - 10.0).abs() < 0.2);
+        let ([hard, hard_lufs], [soft, soft_lufs]) =
+            (heard(-18.0, Some(-12.0)), heard(-18.0, Some(-22.0)));
+        assert_eq!([hard, soft], [-18.0, -28.0]);
+        assert!((hard_lufs - soft_lufs - 10.0).abs() < 0.2);
         let comparison = compare(
             &root,
             (
