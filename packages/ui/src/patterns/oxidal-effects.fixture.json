@@ -1758,7 +1758,7 @@
     "uri": "urn:oxidal:plugin:gate#mono",
     "name": "Oxidal Gate (Mono)",
     "category": "Gate",
-    "comment": "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. It can go anywhere in the chain, and works well after a fuzz or drive. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency.",
+    "comment": "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. Put it before the drive and amp, where notes and noise are far apart. After a drive or amp it can cut the start of notes, so use it there only when that block adds noise itself. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency.",
     "ports": [
       {
         "symbol": "threshold",
@@ -1786,7 +1786,7 @@
     "uri": "urn:oxidal:plugin:gate#stereo",
     "name": "Oxidal Gate (Stereo)",
     "category": "Gate",
-    "comment": "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. It can go anywhere in the chain, and works well after a fuzz or drive. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency.",
+    "comment": "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. Put it before the drive and amp, where notes and noise are far apart. After a drive or amp it can cut the start of notes, so use it there only when that block adds noise itself. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency.",
     "ports": [
       {
         "symbol": "threshold",

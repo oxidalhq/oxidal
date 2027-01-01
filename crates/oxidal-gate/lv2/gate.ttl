@@ -9,7 +9,7 @@
 # @see docs/native-gate.md
 <urn:oxidal:plugin:gate#mono> a lv2:Plugin, lv2:GatePlugin ;
     doap:name "Oxidal Gate (Mono)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
-    rdfs:comment "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. It can go anywhere in the chain, and works well after a fuzz or drive. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency." ;
+    rdfs:comment "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. Put it before the drive and amp, where notes and noise are far apart. After a drive or amp it can cut the start of notes, so use it there only when that block adds noise itself. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port
       [ a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "threshold" ; lv2:name "Threshold" ; lv2:minimum -90 ; lv2:maximum 0 ; lv2:default -60 ; units:unit units:db ],
@@ -21,7 +21,7 @@
 
 <urn:oxidal:plugin:gate#stereo> a lv2:Plugin, lv2:GatePlugin ;
     doap:name "Oxidal Gate (Stereo)" ; doap:license <https://www.gnu.org/licenses/agpl-3.0.html> ;
-    rdfs:comment "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. It can go anywhere in the chain, and works well after a fuzz or drive. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency." ;
+    rdfs:comment "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. Put it before the drive and amp, where notes and noise are far apart. After a drive or amp it can cut the start of notes, so use it there only when that block adds noise itself. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency." ;
     lv2:minorVersion 0 ; lv2:microVersion 1 ; lv2:optionalFeature lv2:hardRTCapable ;
     lv2:port
       [ a lv2:InputPort, lv2:ControlPort ; lv2:index 0 ; lv2:symbol "threshold" ; lv2:name "Threshold" ; lv2:minimum -90 ; lv2:maximum 0 ; lv2:default -60 ; units:unit units:db ],

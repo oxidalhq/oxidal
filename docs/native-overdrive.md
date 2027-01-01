@@ -61,7 +61,7 @@ Calculated by running the code on a 196 Hz sine at 48 kHz, Tone 50, Body 30, Lev
 - **With [Fuzz](native-fuzz.md):** before it, Overdrive pushes the fuzz harder. After it, the fuzz is already flat, so touch is mostly gone. Start with one of them.
 - **After [Sustain](native-sustain.md) and [Swell](native-swell.md),** which need the picking.
 - **Before [Echo](native-echo.md) and reverb.** After them it clips repeats and tails together with new notes.
-- **[Gate](native-gate.md) after it** if hiss between notes is a problem.
+- **[Gate](native-gate.md) before it** if hiss between notes is a problem. After it, notes and hiss are closer together.
 
 **As a boost into an amp:** keep Drive at 0 to 15, Body at 0 to 30, and raise Level by 4 to 10 dB. Most of the dirt then comes from the amp, and less bass reaches it. This needs an amp or capture that reacts to a hotter input. If the sound only gets louder, raise Drive instead.
 
@@ -84,16 +84,16 @@ Worked out from the measurements. **Not yet heard.**
 
 ## Checking a rig
 
-| What the player notices              | Likely cause                          | Change first                            |
-| ------------------------------------ | ------------------------------------- | --------------------------------------- |
-| Hardly any dirt                      | Quiet guitar, or low Drive            | Raise `drive` by 15                     |
-| Soft playing is not clean            | Too much gain before the clip         | Lower `drive`, or the boost before it   |
-| Low notes or chords are muddy        | The low end is driven                 | Lower `body`, then `drive`              |
-| Thin sound                           | Little low end reaches the clip       | Raise `body`, then lower `tone`         |
-| Harsh top                            | Too bright, or no cabinet after it    | Lower `tone`; check the cabinet         |
-| Hard picking gets quieter than clean | The clip holds loud notes down        | Raise `level`, or lower `drive`         |
-| As a boost it only adds volume       | The amp does not react to input level | Raise `drive`, lower `level`            |
-| Noise between notes                  | Drive raises it                       | Lower `drive`, then add a gate after it |
+| What the player notices              | Likely cause                          | Change first                             |
+| ------------------------------------ | ------------------------------------- | ---------------------------------------- |
+| Hardly any dirt                      | Quiet guitar, or low Drive            | Raise `drive` by 15                      |
+| Soft playing is not clean            | Too much gain before the clip         | Lower `drive`, or the boost before it    |
+| Low notes or chords are muddy        | The low end is driven                 | Lower `body`, then `drive`               |
+| Thin sound                           | Little low end reaches the clip       | Raise `body`, then lower `tone`          |
+| Harsh top                            | Too bright, or no cabinet after it    | Lower `tone`; check the cabinet          |
+| Hard picking gets quieter than clean | The clip holds loud notes down        | Raise `level`, or lower `drive`          |
+| As a boost it only adds volume       | The amp does not react to input level | Raise `drive`, lower `level`             |
+| Noise between notes                  | Drive raises it                       | Lower `drive`, then add a gate before it |
 
 ## Limits
 
