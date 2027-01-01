@@ -70,6 +70,8 @@ const RUST = {
   swell: low('<path d="M40 100C96 98 118 66 132 0H196V116H40Z"/>'),
   // Steps going up.
   pitch: low('<path d="M30 116V84H70V62H98V40H126V18H156V0H196V116Z"/>'),
+  // Open while the note lasts, then shut: only a thin line is left.
+  gate: '<path d="M30 46H104V90H196V96H30Z"/>',
 };
 
 const pedalKnob = (x, y, r) =>

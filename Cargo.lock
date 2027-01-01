@@ -1031,6 +1031,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxidal-gate"
+version = "1.0.0"
+dependencies = [
+ "oxidal-dsp",
+ "oxidal-lv2-plugin",
+]
+
+[[package]]
 name = "oxidal-graph"
 version = "1.0.0"
 dependencies = [

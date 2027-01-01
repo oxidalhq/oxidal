@@ -4087,6 +4087,50 @@
     ]
   },
   {
+    "uri": "urn:oxidal:plugin:gate#stereo",
+    "name": "Oxidal Gate (Stereo)",
+    "category": "Gate",
+    "ports": [
+      {
+        "symbol": "threshold",
+        "name": "Threshold",
+        "min": -90,
+        "max": 0,
+        "default": -60,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "depth",
+        "name": "Depth",
+        "min": 0,
+        "max": 90,
+        "default": 60,
+        "unit": "dB",
+        "kind": "range"
+      },
+      {
+        "symbol": "hold",
+        "name": "Hold",
+        "min": 0,
+        "max": 500,
+        "default": 40,
+        "unit": "ms",
+        "kind": "range"
+      },
+      {
+        "symbol": "release",
+        "name": "Release",
+        "min": 5,
+        "max": 2000,
+        "default": 120,
+        "unit": "ms",
+        "logarithmic": true,
+        "kind": "range"
+      }
+    ]
+  },
+  {
     "uri": "urn:oxidal:plugin:wah#stereo",
     "name": "Oxidal Wah (Stereo)",
     "category": "Filter",

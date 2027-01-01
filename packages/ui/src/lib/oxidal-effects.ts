@@ -99,6 +99,13 @@ export const OXIDAL_EFFECTS: readonly OxidalEffect[] = [
     glyph: 'lpf',
   },
   {
+    id: 'gate',
+    name: 'Gate',
+    kind: 'Noise gate',
+    summary: 'Quiets hiss and hum when you stop playing.',
+    glyph: 'gate',
+  },
+  {
     id: 'pitch',
     name: 'Pitch',
     kind: 'Pitch shift',

@@ -226,9 +226,10 @@ export function About({ audio }: { audio?: string } = {}) {
           <Sparkle aria-hidden="true" /> Oxidal effects
         </Title>
         <Caption>
-          Bloom, Echo, Motion, Moment, Sustain, Fuzz and Wah are written in
-          Rust. Hold and Swell are native plugins. Their algorithm references
-          are documented with the source. Pitch uses a third-party engine.
+          Bloom, Echo, Motion, Moment, Sustain, Fuzz, Wah, Filter and Gate are
+          written in Rust. Hold and Swell are native plugins. Their algorithm
+          references are documented with the source. Pitch uses a third-party
+          engine.
         </Caption>
         <dl className="m-0 grid">
           {OXIDAL_EFFECTS.map((effect) => (

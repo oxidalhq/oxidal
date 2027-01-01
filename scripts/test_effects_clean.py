@@ -12,12 +12,14 @@ ROOT = Path(__file__).resolve().parents[1]
 CRATES = [
     'oxidal-dsp', 'oxidal-lv2-plugin', 'oxidal-bloom', 'oxidal-sustain',
     'oxidal-echo', 'oxidal-motion', 'oxidal-moment', 'oxidal-fuzz', 'oxidal-wah',
-    'oxidal-filter',
+    'oxidal-filter', 'oxidal-gate',
 ]
 # Earlier original effects in C++.
 NATIVE = ['hold', 'swell']
 # Effects whose REFERENCES.md must match its table to its numbered list.
-NUMBERED_REFERENCES = []
+NUMBERED_REFERENCES = [
+    'oxidal-gate',
+]
 NAMES = re.compile(
     r'strymon|big ?sky|capistan|volante|sustainiac|freqout|guitarix|freeverb|'
     r'cloud ?seed|dragonfly|airwindows|rakarrack|\bjuce\b|\bfaust\b|daisysp',

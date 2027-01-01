@@ -1,0 +1,71 @@
+<!-- SPDX-FileCopyrightText: 2026 Richard Sentino -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms. -->
+<!-- Written by scripts/preset-guide.mjs. Change the source, not this file. -->
+
+# Oxidal Gate
+
+Oxidal Gate turns the sound down between notes, so hiss and hum are quieter while you are not playing. It can go at any place in the rig, such as right after a fuzz.
+
+| Control   | Symbol      | Range       | Default | What it does                                                                      |
+| --------- | ----------- | ----------- | ------- | --------------------------------------------------------------------------------- |
+| Threshold | `threshold` | −90 to 0 dB | −60 dB  | Peak level that opens the gate. It closes 6 dB lower                              |
+| Depth     | `depth`     | 0 to 90 dB  | 60 dB   | How much quieter the sound is when the gate is closed. At 0 the gate does nothing |
+| Hold      | `hold`      | 0 to 500 ms | 40 ms   | Extra wait before it starts to close                                              |
+| Release   | `release`   | 5 ms to 2 s | 120 ms  | How slowly it closes: 63% of the way after this time                              |
+
+- **Bundle:** `oxidal-gate.lv2`; binary `oxidal_gate.so`; no added latency.
+- **URIs:** `urn:oxidal:plugin:gate#mono` and `#stereo`.
+- **Source:** `crates/oxidal-gate`; original code and no third-party DSP.
+- **References:** `crates/oxidal-gate/REFERENCES.md`.
+
+## How it works
+
+1. A copy of the sound loses rumble below about 40 Hz. Only the detector hears this copy.
+2. The detector takes the peak. In stereo it takes the louder side.
+3. At Threshold the gate opens. From the deepest setting it is within 1 dB of fully open in 1 ms.
+4. It starts to close only after the peak has stayed 6 dB or more under Threshold for 17 ms plus Hold.
+5. It then closes at the speed of Release, down to Depth.
+
+The open gate leaves every sample unchanged. It starts closed when a preset loads. It works only between notes: while a note plays, the noise under it passes too.
+
+## Where to put it
+
+- **After a fuzz, drive or high-gain amp,** where much of the noise comes from.
+- **Before delay and reverb.** After them, it cuts off their tails.
+- **Threshold is a level at the gate's own place.** More gain before the gate raises the noise and the notes, so set Threshold again after changing that gain. Scenes with very different gain may each need their own Threshold.
+- **After a fuzz the noise is much louder,** so Threshold is usually far higher there than on a clean guitar. Do not copy a value from one place to the other.
+- **Distortion brings a fading note and its noise closer in level.** A gate before the distortion hears a clearer difference, but cannot quiet noise that the distortion adds later.
+
+Each guitar's profile also has a gate, before the whole rig, and a TONE3000 block has one at its input. When all the noise comes from the guitar, the gate in the guitar's profile can be enough. Use Oxidal Gate when a later block adds noise, when presets or scenes need different settings, or when the sound must stop sooner after a distorted note. Two or three gates in a row can each cut the end of a note, so check the others first.
+
+To fade notes in, use Swell. To cut steady rumble or fizz under the notes, use Filter.
+
+## Setting it
+
+1. Mute the strings. Raise Threshold until the gate closes. The noise peaks must be more than 6 dB under Threshold.
+2. Let a note fade. If its end is cut off, lower Threshold a little, then lengthen Release.
+3. If the silence between notes is too sudden, lower Depth to 20 or 30 dB, so some of the noise stays.
+
+## Checking a rig
+
+| What the player notices                   | Likely cause                                       | Change first                            |
+| ----------------------------------------- | -------------------------------------------------- | --------------------------------------- |
+| Noise stays between notes                 | The noise peaks are less than 6 dB under Threshold | Raise `threshold` by 3 to 6 dB          |
+| Noise stays, and the gate closes          | Depth is low, or the noise is added after the gate | Raise `depth`, or move the gate later   |
+| Quiet notes are missing                   | They do not reach Threshold                        | Lower `threshold`                       |
+| Note ends are cut off                     | They fall 6 dB under Threshold too early           | Lower `threshold`, then raise `release` |
+| Noise can be heard fading after each note | Release or Hold is long                            | Lower `release`, then `hold`            |
+| Delay or reverb tails stop early          | The gate comes after them                          | Move the gate before them               |
+| It worked in one scene and not in another | The gain before the gate is different              | Set `threshold` in each scene           |
+
+## Limits
+
+- It has no second input, so it cannot listen to the clean guitar while it quiets the distorted sound.
+- The steps in "Setting it" follow from how the gate works. They have not been checked by ear.
+- Tested with generated sounds at 44.1, 48 and 96 kHz. Not yet tested on the Raspberry Pi, in a Linux plugin host or with a real guitar.
+
+```sh
+cargo test -p oxidal-gate
+cargo run --release -p oxidal-gate --example gate_bench
+```

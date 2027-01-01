@@ -12,6 +12,7 @@ export const OXIDAL_EFFECT_IDS = [
   'wah',
   'fuzz',
   'filter',
+  'gate',
   'hold',
   'swell',
   'pitch',

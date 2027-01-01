@@ -1753,5 +1753,61 @@
         "input": true
       }
     ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:gate#mono",
+    "name": "Oxidal Gate (Mono)",
+    "category": "Gate",
+    "comment": "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. It can go anywhere in the chain, and works well after a fuzz or drive. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency.",
+    "ports": [
+      {
+        "symbol": "threshold",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "depth",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "hold",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "release",
+        "control": true,
+        "input": true
+      }
+    ]
+  },
+  {
+    "uri": "urn:oxidal:plugin:gate#stereo",
+    "name": "Oxidal Gate (Stereo)",
+    "category": "Gate",
+    "comment": "Quiets hiss and hum when you stop playing. Threshold is the level that opens it: set it just above the noise. Depth is how much quieter it gets when closed; low values only lower the noise. Hold is how long it waits before closing and Release is how fast it closes. It closes 6 dB below the level that opened it, so a fading note does not flutter. It can go anywhere in the chain, and works well after a fuzz or drive. In stereo both sides open and close together. At Depth 0 the signal is untouched. No latency.",
+    "ports": [
+      {
+        "symbol": "threshold",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "depth",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "hold",
+        "control": true,
+        "input": true
+      },
+      {
+        "symbol": "release",
+        "control": true,
+        "input": true
+      }
+    ]
   }
 ]

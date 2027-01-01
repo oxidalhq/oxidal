@@ -79,7 +79,11 @@ export function asModel(b: Block): WithGear {
           : gear.name;
     const plugin = gear.pluginUri
       ? pluginFor(gear)
-      : plugins.find((p) => pluginName(p) === title);
+      : plugins.find(
+          (p) =>
+            pluginName(p) === title &&
+            (pluginMaker(p) === 'Oxidal') === (gear.maker === 'Oxidal'),
+        );
     if (plugin) {
       const initial: Record<string, number> = {};
       if (!gear.pluginUri) {

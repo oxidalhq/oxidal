@@ -19,6 +19,7 @@ Each effect provides mono and stereo LV2 plugins.
 | Fuzz    | AGPL-3.0-only                          | [`crates/oxidal-fuzz`](../crates/oxidal-fuzz), [references](../crates/oxidal-fuzz/REFERENCES.md)          |
 | Wah     | AGPL-3.0-only                          | [`crates/oxidal-wah`](../crates/oxidal-wah), [references](../crates/oxidal-wah/REFERENCES.md)             |
 | Filter  | AGPL-3.0-only                          | [`crates/oxidal-filter`](../crates/oxidal-filter), [references](../crates/oxidal-filter/REFERENCES.md)    |
+| Gate    | AGPL-3.0-only                          | [`crates/oxidal-gate`](../crates/oxidal-gate), [references](../crates/oxidal-gate/REFERENCES.md)          |
 | Hold    | AGPL-3.0-only                          | [`native/hold`](../native/hold), [references](../native/hold/REFERENCES.md)                               |
 | Swell   | AGPL-3.0-only                          | [`native/swell`](../native/swell), [references](../native/swell/REFERENCES.md)                            |
 | Pitch   | Rust, with MIT terms for upstream work | [`crates/oxidal-pitch`](../crates/oxidal-pitch), [notice](../crates/oxidal-pitch/NOTICE)                  |

@@ -38,6 +38,7 @@ const docs = {
   echo: 'native-echo',
   filter: 'native-filter',
   fuzz: 'native-fuzz',
+  gate: 'native-gate',
   hold: 'native-hold',
   moment: 'native-moment',
   motion: 'native-motion',
