@@ -20,7 +20,7 @@ import { matchesRigPreferences } from '../lib/rig-preferences';
 import { LIBRARY_SECTIONS } from '../patterns/library-sections';
 import { SETTINGS_SECTIONS } from '../patterns/settings-sections';
 import { LoadingScreen } from '../patterns/skeletons';
-import { CaptureArtworkSetting } from '../widgets/capture-cover';
+import { BlockStyleSetting } from '../widgets/block-style-menu';
 import { Meter } from '../widgets/meter';
 import { KnobView } from './knob-view';
 import { SimulatedMeter } from './meter-audiocn.demo';
@@ -244,7 +244,7 @@ export function ToolSheet({
             {!audiocn &&
               'block pictures artwork capture photos drawings'.includes(
                 query.trim().toLowerCase(),
-              ) && <CaptureArtworkSetting />}
+              ) && <BlockStyleSetting />}
             {!audiocn &&
               !query.trim() &&
               [
@@ -273,7 +273,7 @@ export function ToolSheet({
         {tool === 'Rig preferences' && (
           <>
             <PreviewPreferences />
-            <CaptureArtworkSetting />
+            <BlockStyleSetting />
           </>
         )}
         {!detail &&

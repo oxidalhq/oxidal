@@ -121,6 +121,23 @@ function shortValue(c: PluginControl) {
   return `${c.value.toFixed(digits)}${c.unit ? ` ${c.unit}` : ''}`;
 }
 
+/** Where a control's knob stands, from 0 to 1. */
+const knobAt = ({ min, max, value }: PluginControl) =>
+  max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0;
+
+/** The effect's main controls, as the knobs its gear shows. */
+export const effectKnobs = (
+  effect: ReturnType<typeof effectControls>,
+): BlockReading[] =>
+  effect.main.map((c) => ({
+    symbol: c.symbol,
+    label: controlLabel(c),
+    value:
+      c.kind !== 'choice' && c.display && !c.unit ? c.display : shortValue(c),
+    varies: false,
+    at: knobAt(c),
+  }));
+
 /** Compare saved and drafted snapshots, but always show the live setting.
  * Editing a knob or moving Morph must never be masked by a saved value. */
 export function effectReadings(
@@ -171,6 +188,7 @@ function levelReading(name: string, label: string, value: number) {
     symbol: name,
     label,
     value: `${rounded} ${name === 'mix' ? '%' : 'dB'}`,
+    at: value,
   };
 }
 

@@ -7,7 +7,7 @@ import { expect, it } from 'vitest';
 import { readingSummary } from '@oxidal/design-system/lib/block-readings';
 import type { PluginControl } from '@oxidal/design-system/patterns/plugin-panel';
 
-import { effectControls, effectReadings } from './useLv2Controls';
+import { effectControls, effectKnobs, effectReadings } from './useLv2Controls';
 
 const port = (symbol: string, value: number): PluginControl => ({
   symbol,
@@ -119,4 +119,15 @@ it('matches the changing setting to the active scene colour only', () => {
     );
     expect(readings.map((r) => r.sceneColour)).toEqual([colour, undefined]);
   }
+});
+
+it('turns each knob to its control and says Off as the panel does', () => {
+  const tone = { ...port('tonality', 100), offAt: 100, unit: 'Hz' };
+  const main = [port('time', 25), tone];
+  const effect = { ...controls(0), main, controls: main };
+  expect(effectKnobs(effect).map(({ value, at }) => ({ value, at }))).toEqual([
+    { value: '25.0', at: 0.25 },
+    { value: 'Off', at: 1 },
+  ]);
+  expect(effectReadings('delay', effect, [])[1]!.value).toBe('Off');
 });

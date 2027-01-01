@@ -10,6 +10,7 @@ import { Caption } from '@oxidal/design-system/components/text';
 import { readingSummary } from '@oxidal/design-system/lib/block-readings';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { matched } from '@oxidal/design-system/lib/drive';
+import { gearCard } from '@oxidal/design-system/lib/gear';
 import { namSizeLabel } from '@oxidal/design-system/lib/nam-size';
 import { oxidalEffectId } from '@oxidal/design-system/lib/oxidal-art';
 import { sceneColour } from '@oxidal/design-system/lib/scene-colours';
@@ -46,6 +47,7 @@ import type { FocusMap, FocusView } from './useFocusView';
 import {
   captureReadings,
   effectControls,
+  effectKnobs,
   effectReadings,
   useLv2Catalog,
 } from './useLv2Controls';
@@ -491,6 +493,7 @@ function ChainSurface({
                   ? {
                       caption: b.caption ?? fx?.category ?? KIND_LABEL[b.kind],
                       readings: shown,
+                      knobs: fx && effectKnobs(fx),
                       preview:
                         [
                           namSize && 'NAM · ' + namSize,
@@ -654,7 +657,10 @@ export function ChainDrawing({
         className="p-4"
         style={
           focus
-            ? { ['--rf-card-width' as string]: focusCardWidth(focus) + 'px' }
+            ? {
+                ['--rf-card-width' as string]: focusCardWidth(focus) + 'px',
+                ['--rf-gear-scale' as string]: gearCard(focus.phone).scale,
+              }
             : undefined
         }
       >

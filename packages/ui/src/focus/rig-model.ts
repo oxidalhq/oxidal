@@ -262,7 +262,8 @@ const SHORT: Record<string, string> = { Input: 'In', Output: 'Out' };
 
 /** The settings a card shows: a capture's levels, or an effect's first two. */
 export function readingsOf(block: Block): BlockReading[] {
-  const reading = (label: string, value: number, unit = '') => ({
+  const reading = (label: string, value: number, unit = '', at?: number) => ({
+    at: at ?? (unit.trim() === 'dB' ? (value + 24) / 48 : value / 100),
     symbol: label,
     label: SHORT[label] ?? label,
     value: Number(value.toFixed(2)) + (unit.trim() ? ' ' + unit.trim() : ''),
@@ -271,7 +272,14 @@ export function readingsOf(block: Block): BlockReading[] {
   if (block.ports?.length && !block.gear.tone)
     return block.ports
       .slice(0, 2)
-      .map((port) => reading(port.label, port.value, port.unit));
+      .map((port) =>
+        reading(
+          port.label,
+          port.value,
+          port.unit,
+          (port.value - port.min) / (port.max - port.min),
+        ),
+      );
   const names = block.gear.controls ?? block.slot.controls;
   return names
     .slice(0, block.gear.tone ? 3 : 2)

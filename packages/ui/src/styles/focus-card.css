@@ -370,3 +370,78 @@ button:has(
   color: #1c1a17;
   background: #f2efe9;
 }
+
+/* Gear: the block is the amp, cab or pedal itself, on no card. Its name is
+   below it, so the whole name fits and nothing covers the drawing. */
+:is(.rf, .focus-rig)
+  :is(.rf-graph, .focus-stage)
+  :is([data-block] > button, [data-slot='chain-block']):has(
+    > * [data-slot='gear']
+  ) {
+  display: block;
+  width: max-content;
+  height: auto;
+  margin-inline: auto;
+  padding: 0;
+  border: none !important;
+  color: var(--foreground);
+  background: none !important;
+  box-shadow: none;
+}
+[data-slot='gear-shape'][data-selected],
+[aria-pressed='true'] [data-slot='gear-shape'] {
+  --gear-selected: drop-shadow(0 0 1.5px var(--brand))
+    drop-shadow(0 0 1.5px var(--brand));
+}
+:is(.rf, .focus-rig) :is(.rf-graph, .focus-stage) .gear-label {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(var(--rf-card-width, 168px) + 24px);
+  padding-inline: 4px;
+  line-height: 1.15;
+  text-align: center;
+}
+:is(.rf, .focus-rig)
+  :is(.rf-graph, .focus-stage)
+  :is([data-block], [data-slot='chain-block'])
+  .gear-label
+  strong {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 19px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+:is(.rf, .focus-rig)[data-overview='true']
+  :is(.rf-graph, .focus-stage)
+  :is([data-block], [data-slot='chain-block'])
+  .gear-label
+  strong {
+  font-size: 22px;
+}
+:is(.rf, .focus-rig) :is(.rf-graph, .focus-stage) .gear-label small {
+  font-size: 15px;
+}
+.gear-pin {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: var(--background);
+}
+/* In Tree the rows make room for the names, and the lines stay centred. */
+.route-canvas [data-slot='chain-block']:has([data-slot='gear']) {
+  margin-block: 56px;
+}

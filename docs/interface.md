@@ -128,12 +128,23 @@ Every block on the Rig uses the same layout, whoever made it.
 | Bottom    | Its main settings. A capture shows its input gain, output gain and mix.                          |
 | Label     | **Original drive** below a capture while **Match original drive** is on and has a level to use.  |
 
-- Turn on **Block pictures** in **Tools → Rig preferences** or
-  **Settings → Display** to fill each block with its picture instead. A capture
+- Choose the **Block style** beside **Tree** or **Map**, or in
+  **Tools → Rig preferences** and **Settings → Display**. This device remembers it.
+  **Plain** is the layout above.
+- **Pictures** fills each block with its picture instead. A capture
   uses its photo. One without a photo, such as a NAM file from outside TONE3000,
   shows plain gear of its kind. Each of Oxidal's own effects has its own pedal, and other
   plug-ins share a bare metal LV2 pedal with the effect's symbol. Select a block to
   see its settings.
+- **Gear** draws each block as what it is: an amp head, a cabinet, an amp with its
+  cabinet, a pedal, studio gear, a room or an experiment. A capture wears its
+  TONE3000 photo, Oxidal's own effects are oxidised metal, and other plug-ins are
+  brushed metal marked LV2. On an e-paper display all of them are drawn in ink. The
+  whole name is below the block. Its knobs are Oxidal's own controls for that block,
+  such as a capture's input gain, output gain and mix, not the original amp's, and
+  they move with the sound. Select a block for
+  the values in its panel. A block that is off
+  is grey and says Bypass.
 - The settings panel has the picture, maker, name, type and licence on the left
   and the knobs on the right. An effect also says what it does: Oxidal's
   own summary for Oxidal effects, or the maker's own words for other plug-ins.

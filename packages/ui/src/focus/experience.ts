@@ -210,6 +210,10 @@ export const journeys = [
         id: 'focus-experience-workspace--restored-tone',
       },
       {
+        label: 'Blocks as gear',
+        id: 'focus-experience-workspace--gear-blocks',
+      },
+      {
         label: 'Capture artwork',
         id: 'focus-experience-workspace--capture-artwork',
       },

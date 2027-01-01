@@ -31,13 +31,16 @@ export type GraphNode = {
   lane?: number;
   /** Optional free placement relative to the automatic column and lane. */
   offset?: { x: number; y: number };
+  /** From its middle to where a link meets it. Without one, half a card. */
+  half?: number;
 };
 export type GraphEdge = [from: string, to: string];
 export type ChainGraph = {
   nodes: GraphNode[];
   edges: GraphEdge[];
   gap?: number;
-  cardSize?: { width: number; height: number };
+  /** `below` is the room a name takes under the card. */
+  cardSize?: { width: number; height: number; below?: number };
 };
 export type NewBlock = { glyph: GlyphKey; name: string };
 
@@ -80,7 +83,9 @@ export function layoutGraph(g: ChainGraph) {
     xs.push(at + w / 2);
     at += w + gap;
   }
-  return { col, xs, reach, cardWidth, w: at - gap + 40, h: maxRow * ROW + 200 };
+  // The last row's name needs room as well.
+  const h = maxRow * ROW + 200 + (g.cardSize?.below ?? 0);
+  return { col, xs, reach, cardWidth, w: at - gap + 40, h };
 }
 
 const node = (g: ChainGraph, id: string) => g.nodes.find((n) => n.id === id);
@@ -276,8 +281,11 @@ const BEND = 64;
  * two blocks, or two joins, it bends half way.
  */
 export function edgeShape(p: GraphNode, q: GraphNode, lay: ColumnLayout) {
-  const x1 = nodeX(p, lay) + (p.kind !== 'block' ? 24 : lay.cardWidth / 2);
-  const x2 = nodeX(q, lay) - (q.kind !== 'block' ? 26 : lay.cardWidth / 2 + 2);
+  const x1 =
+    nodeX(p, lay) + (p.kind !== 'block' ? 24 : (p.half ?? lay.cardWidth / 2));
+  const x2 =
+    nodeX(q, lay) -
+    (q.kind !== 'block' ? 26 : (q.half ?? lay.cardWidth / 2) + 2);
   const y1 = nodeY(p);
   const y2 = nodeY(q);
   if (p.offset || q.offset) {

@@ -41,7 +41,7 @@ import {
   type BlockModel,
 } from '@oxidal/design-system/widgets/block-editor';
 import { SourceCard } from '@oxidal/design-system/widgets/block-source';
-import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
+import { BlockStyleSetting } from '@oxidal/design-system/widgets/block-style-menu';
 import { FocusCard } from '@oxidal/design-system/widgets/focus-card';
 import { IrStereo } from '@oxidal/design-system/widgets/ir-facts';
 import {
@@ -2105,7 +2105,7 @@ export function LiveRig({
                     </Button>
                   </div>
                   {focus ? (
-                    <CaptureArtworkSetting />
+                    <BlockStyleSetting />
                   ) : (
                     <div
                       className="mt-3 flex flex-wrap items-center gap-2 [&_[aria-pressed=true]]:bg-foreground [&_[aria-pressed=true]]:text-background [&>span]:mr-auto [&>span]:font-semibold"

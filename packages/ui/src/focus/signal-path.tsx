@@ -9,6 +9,7 @@ import { glyphForBlock } from '../lib/block-glyphs';
 import type { ChainCanvasControl } from '../lib/chain-canvas-control';
 import type { GraphEdge } from '../lib/chain-graph';
 import { focusGraph, type Offsets } from '../lib/focus-graph';
+import { blockGear, gearHalf } from '../lib/gear';
 import { oxidalEffectId } from '../lib/oxidal-art';
 import { BUNDLED_EFFECTS, OXIDAL_EFFECTS } from '../lib/oxidal-effects';
 import { edgeKey, type RouteAt, routeGraph } from '../lib/route-graph';
@@ -63,7 +64,13 @@ export function SignalPath({
     bottom: number;
     side: number;
     zoom?: number;
-    cardSize?: { width: number; height: number };
+    cardSize?: {
+      width: number;
+      height: number;
+      below?: number;
+      /** Set while blocks are drawn as gear. */
+      scale?: number;
+    };
   };
   insetTop: number;
   locked: boolean;
@@ -80,17 +87,24 @@ export function SignalPath({
   onNotes?: (notes: CanvasNoteData[]) => void;
 }) {
   const [drag, setDrag] = useState<Offsets>();
+  const scale = frame.cardSize?.scale;
+  const blocks = new Map(rig.map((b) => [b.id, b]));
   const mapped = useMemo(() => routeGraph(route, glyphForBlock, true), [route]);
   const { graph, relative } = focusGraph(
     {
       ...mapped.graph,
+      nodes: mapped.graph.nodes.map((n) => {
+        const block = scale ? blocks.get(n.id) : undefined;
+        return block
+          ? { ...n, half: gearHalf(blockGear(lookOf(block)).kind, scale!) }
+          : n;
+      }),
       cardSize: frame.cardSize,
       gap: mapped.lanes.length ? 100 : 80,
     },
     offsets,
     drag,
   );
-  const blocks = new Map(rig.map((b) => [b.id, b]));
   function at(edge: GraphEdge) {
     return mapped.at.get(edgeKey(edge))!;
   }
@@ -170,6 +184,32 @@ export function SignalPath({
   );
 }
 
+/** Who made a block and what it is, which decide how it is drawn. */
+function lookOf(b: Block) {
+  const tone = b.gear.tone;
+  const own = b.gear.maker === 'Oxidal';
+  return {
+    brand: tone
+      ? ('tone3000' as const)
+      : own
+        ? ('oxidal' as const)
+        : b.slot.type === 'LV2'
+          ? ('lv2' as const)
+          : undefined,
+    effect: own ? oxidalEffectId(`oxidal ${b.gear.name}`) : undefined,
+    category: tone?.gear?.replace(/ \(.*/, ''),
+    glyph: glyphForBlock({
+      kind: 'lv2',
+      label: b.gear.name,
+      role: b.category ?? b.slot.type,
+      origin: tone && {
+        kind: 'tone3000',
+        gear: tone.gear?.replace(/ \(.*/, ''),
+      },
+    }),
+  };
+}
+
 export function BlockFace({
   block: b,
   pins,
@@ -181,9 +221,9 @@ export function BlockFace({
 }) {
   const pin = pins.indexOf(b.id);
   const tone = b.gear.tone;
-  const own = b.gear.maker === 'Oxidal';
   // A sample capture has no TONE3000 details, and it is not a plug-in either.
   const plugin = b.slot.type === 'LV2';
+  const look = lookOf(b);
   const kind = [...OXIDAL_EFFECTS, ...BUNDLED_EFFECTS].find(
     (effect) => effect.name === b.gear.name,
   )?.kind;
@@ -198,7 +238,7 @@ export function BlockFace({
         (plugin ? (b.category ?? kind) : b.slot.type)
       }
       icon={<b.slot.icon className="size-6!" />}
-      brand={tone ? 'tone3000' : own ? 'oxidal' : plugin ? 'lv2' : undefined}
+      brand={look.brand}
       detail={
         tone
           ? [
@@ -210,16 +250,8 @@ export function BlockFace({
           : b.gear.maker
       }
       photo={tone?.image}
-      art={own ? oxidalEffectId(`oxidal ${b.gear.name}`) : undefined}
-      drawing={glyphForBlock({
-        kind: 'lv2',
-        label: b.gear.name,
-        role: b.category ?? b.slot.type,
-        origin: tone && {
-          kind: 'tone3000',
-          gear: tone.gear?.replace(/ \(.*/, ''),
-        },
-      })}
+      art={look.effect}
+      drawing={look.glyph}
       readings={readingsOf(b)}
       summary={b.preview ?? blockSummary(b)}
       preview={!!b.preview}

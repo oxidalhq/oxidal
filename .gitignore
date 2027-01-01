@@ -29,4 +29,6 @@ docs/logs/
 
 .pnpm-store/
 __pycache__/
+# Real photos for a local Storybook. They belong to their authors.
+apps/storybook/private-pictures/
 **/storybook-static/

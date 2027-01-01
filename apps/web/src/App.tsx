@@ -71,7 +71,7 @@ import {
   RigSkeleton,
   SettingsSkeleton,
 } from '@oxidal/design-system/patterns/skeletons';
-import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
+import { BlockStyleSetting } from '@oxidal/design-system/widgets/block-style-menu';
 
 import { About } from './About';
 import { AddOns } from './AddOns';
@@ -1390,7 +1390,7 @@ function InstrumentApp({
                               </div>
                             </SettingRow>
                           </SettingGroup>
-                          {focusRig && <CaptureArtworkSetting />}
+                          {focusRig && <BlockStyleSetting />}
                           <DisplaySettings
                             mode={displayMode}
                             onModeChange={setDisplayMode}

@@ -6,11 +6,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
 
-import {
-  BlockPicturesButton,
-  CaptureArtworkSetting,
-  CaptureCover,
-} from './capture-cover';
+import { BlockStyleMenu, BlockStyleSetting } from './block-style-menu';
+import { CaptureCover } from './capture-cover';
 import { FocusCard } from './focus-card';
 
 afterEach(() => {
@@ -23,7 +20,7 @@ it('only requests artwork on opt-in, remembers it, and falls back on an error', 
   const user = userEvent.setup();
   const view = (src: string) => (
     <>
-      <CaptureArtworkSetting />
+      <BlockStyleSetting />
       <button>
         <CaptureCover src={src} />
         Amp
@@ -31,10 +28,10 @@ it('only requests artwork on opt-in, remembers it, and falls back on an error', 
     </>
   );
   const { container, rerender, unmount } = render(view('/a'));
-  const toggle = () => screen.getByRole('switch', { name: 'Block pictures' });
-  expect(toggle()).not.toBeChecked();
+  const choice = (name: string) => screen.getByRole('radio', { name });
+  expect(choice('Plain')).toBeChecked();
   expect(container.querySelector('img')).toBeNull();
-  await user.click(toggle());
+  await user.click(choice('Pictures'));
   const image = container.querySelector('img')!;
   expect(image.parentElement).not.toBeVisible();
   fireEvent.load(image);
@@ -47,8 +44,8 @@ it('only requests artwork on opt-in, remembers it, and falls back on an error', 
   expect(screen.getByRole('button', { name: 'Amp' })).toBeVisible();
   unmount();
   const next = render(view('/a'));
-  expect(toggle()).toBeChecked();
-  await user.click(toggle());
+  expect(choice('Pictures')).toBeChecked();
+  await user.click(choice('Plain'));
   expect(next.container.querySelector('img')).toBeNull();
 });
 
@@ -82,12 +79,12 @@ it('shows a gear icon and the primary logo without requesting a capture photo by
   );
 });
 
-it('turns pictures on from the canvas button and gives each effect its pedal', async () => {
+it('turns pictures on from the canvas menu and gives each effect its pedal', async () => {
   const user = userEvent.setup();
   const { container } = render(
     <>
-      <BlockPicturesButton />
-      <CaptureArtworkSetting />
+      <BlockStyleMenu />
+      <BlockStyleSetting />
       <FocusCard
         name="Oxidal Echo"
         brand="oxidal"
@@ -107,12 +104,12 @@ it('turns pictures on from the canvas button and gives each effect its pedal', a
       />
     </>,
   );
-  const button = screen.getByRole('button', { name: 'Block pictures' });
-  expect(button).toHaveAttribute('aria-pressed', 'false');
+  const button = screen.getByRole('button', { name: 'Block style: Plain' });
   expect(container.querySelector('[data-art]')).toBeNull();
   await user.click(button);
-  expect(button).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('switch', { name: 'Block pictures' })).toBeChecked();
+  await user.click(screen.getByRole('menuitemcheckbox', { name: /^Pictures/ }));
+  expect(button).toHaveAccessibleName('Block style: Pictures');
+  expect(screen.getByRole('radio', { name: 'Pictures' })).toBeChecked();
   expect(
     [...container.querySelectorAll('[data-art] img')].map((image) =>
       image.getAttribute('src'),

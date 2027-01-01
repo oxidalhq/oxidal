@@ -7,9 +7,11 @@ import type { ReactNode } from 'react';
 
 import type { GlyphKey } from '../lib/block-glyphs';
 import type { BlockReading } from '../lib/block-readings';
+import { useBlockStyle } from '../lib/block-style';
 import type { OxidalEffectId } from '../lib/oxidal-art';
 import { BlockReadings } from './block-readings';
 import { CaptureCover, DrawingCover, ToneLogo } from './capture-cover';
+import { GearCard } from './gear-card';
 import { OriginalDrive } from './match-drive';
 import { OxidalMark } from './oxidal-mark';
 import { UnsavedBlock } from './unsaved-block';
@@ -46,6 +48,7 @@ export function FocusCard({
   art,
   summary,
   readings,
+  knobs,
   pin,
   unsaved,
   matched,
@@ -68,6 +71,8 @@ export function FocusCard({
   art?: OxidalEffectId;
   summary?: ReactNode;
   readings?: BlockReading[];
+  /** Every main control, for the gear's knobs. Without it, the readings. */
+  knobs?: BlockReading[];
   pin: number;
   unsaved?: boolean;
   /** A capture that plays at the level it was recorded at. */
@@ -75,11 +80,41 @@ export function FocusCard({
   linked?: boolean;
   preview?: boolean;
 }) {
+  const style = useBlockStyle();
   // The mark already says Oxidal, so the name gets the room.
   const short =
     brand === 'oxidal' && name.startsWith('Oxidal ')
       ? name.slice('Oxidal '.length)
       : undefined;
+  if (style === 'gear')
+    return (
+      <>
+        {unsaved && <UnsavedBlock />}
+        {matched && enabled && <OriginalDrive />}
+        <span
+          data-preview={preview || undefined}
+          data-linked={!!linked}
+          className="contents"
+        >
+          <GearCard
+            name={name}
+            category={category}
+            enabled={enabled}
+            brand={brand}
+            glyph={drawing}
+            effect={art}
+            photo={photo}
+            knobs={knobs ?? readings}
+          />
+        </span>
+        {pin >= 0 && (
+          <span className="gear-pin" aria-label={'Pinned ' + (pin + 1)}>
+            <PushPin weight="fill" />
+            {pin + 1}
+          </span>
+        )}
+      </>
+    );
   return (
     <>
       {unsaved && <UnsavedBlock />}

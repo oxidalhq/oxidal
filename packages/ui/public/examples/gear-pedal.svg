@@ -1,0 +1,6 @@
+<!--
+  SPDX-FileCopyrightText: 2027 Richard Sentino
+  SPDX-License-Identifier: AGPL-3.0-only
+  Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" viewBox="0 0 200 200" width="200" height="200"><rect width="200" height="200" fill="#8b6a48"/><path d="M0 50H200M0 110H200M0 165H200" stroke="#5d4430" stroke-width="3"/><rect x="58" y="22" width="84" height="156" rx="8" fill="#b9ae62"/><g fill="#efe8cf" stroke="#2c2a1b" stroke-width="3"><circle cx="80" cy="48" r="12"/><circle cx="120" cy="48" r="12"/><circle cx="100" cy="76" r="12"/></g><circle cx="100" cy="148" r="13" fill="#d5d5d0" stroke="#2c2a1b" stroke-width="3"/></svg>

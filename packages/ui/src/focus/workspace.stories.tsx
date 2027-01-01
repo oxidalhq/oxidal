@@ -5,7 +5,7 @@
 import { ListNumbers, MusicNotes } from '@phosphor-icons/react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 // Loaded with the page, so a slow machine does not fail the stories that open it.
 import '../screens/settings';
@@ -107,6 +107,37 @@ export const RestoredTone: Story = {
     await expect(
       canvas.getByRole('region', { name: 'Block editor' }),
     ).toHaveTextContent('Plexi 50 · 1');
+  },
+};
+
+/** The whole rig drawn as gear. Links meet each piece at its own edge. */
+export const GearBlocks: Story = {
+  args: { example: 'nested' },
+  beforeEach: () => {
+    localStorage.setItem('oxidal.focus.capture-artwork', 'gear');
+    return () => localStorage.removeItem('oxidal.focus.capture-artwork');
+  },
+  play: async ({ canvasElement }) => {
+    // On a phone the style is chosen in Rig preferences, not on the canvas.
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.gear-label')).not.toBeNull(),
+    );
+    const names = [
+      ...canvasElement.querySelectorAll<HTMLElement>('.gear-label'),
+    ].map((label) => label.getBoundingClientRect());
+    await expect(names.length).toBeGreaterThan(3);
+    const gear = [
+      ...canvasElement.querySelectorAll('[data-slot="gear-shape"]'),
+    ].map((shape) => shape.getBoundingClientRect());
+    // No name runs into the gear of the path below it.
+    for (const name of names)
+      for (const shape of gear)
+        await expect(
+          name.right <= shape.left ||
+            shape.right <= name.left ||
+            name.bottom <= shape.top + 1 ||
+            shape.bottom <= name.top + 1,
+        ).toBe(true);
   },
 };
 

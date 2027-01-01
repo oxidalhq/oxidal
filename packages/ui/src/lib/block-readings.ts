@@ -9,6 +9,8 @@ export type BlockReading = {
   value: string;
   varies: boolean;
   sceneColour?: string;
+  /** Where its knob stands, from 0 to 1. */
+  at?: number;
 };
 
 export function describeReading(reading: BlockReading) {

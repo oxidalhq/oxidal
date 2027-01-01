@@ -5,6 +5,7 @@
 import { GitFork, GitMerge, Plus } from '@phosphor-icons/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 
+import { useBlockStyle } from '@oxidal/design-system/lib/block-style';
 import type { ChainCanvasControl } from '@oxidal/design-system/lib/chain-canvas-control';
 import { layoutGraph } from '@oxidal/design-system/lib/chain-graph';
 import {
@@ -12,6 +13,7 @@ import {
   type Offsets,
 } from '@oxidal/design-system/lib/focus-graph';
 import { focusDesktopCard } from '@oxidal/design-system/lib/focus-layout';
+import { blockGear, gearCard, gearHalf } from '@oxidal/design-system/lib/gear';
 import { useVerticalRig } from '@oxidal/design-system/lib/use-media';
 import type { CanvasNoteData } from '@oxidal/design-system/widgets/canvas-note';
 import { ChainCanvas } from '@oxidal/design-system/widgets/chain-canvas';
@@ -102,6 +104,8 @@ export function RouteMap(
     splits,
     foldable,
   } = model;
+  const style = useBlockStyle();
+  const gear = f && style === 'gear' ? gearCard(f.phone) : undefined;
   const col = f ? layoutGraph(graph).col : null;
   const focus =
     f && col
@@ -109,10 +113,30 @@ export function RouteMap(
           {
             ...graph,
             gap: lanes.length ? 100 : 80,
-            cardSize: f.phone
-              ? { width: focusCardWidth(f), height: 114 }
-              : focusDesktopCard,
-            nodes: graph.nodes.map((n) => ({ ...n, col: col[n.id]! })),
+            cardSize:
+              gear ??
+              (f.phone
+                ? { width: focusCardWidth(f), height: 114 }
+                : focusDesktopCard),
+            nodes: graph.nodes.map((n) => {
+              const t = gear && tile.get(n.id);
+              return {
+                ...n,
+                col: col[n.id]!,
+                half:
+                  t && !t.empty
+                    ? gearHalf(
+                        blockGear({
+                          brand: t.brand,
+                          glyph: t.drawing,
+                          effect: t.art,
+                          category: t.type,
+                        }).kind,
+                        gear.scale,
+                      )
+                    : undefined,
+              };
+            }),
           },
           f.offsets,
           drag,
@@ -126,6 +150,7 @@ export function RouteMap(
     <div
       role="group"
       aria-label={props.label ?? 'Signal chain'}
+      style={gear && { ['--rf-gear-scale' as string]: gear.scale }}
       className={
         props.control
           ? 'flex h-full min-h-0 min-w-0 flex-1 flex-col gap-2'

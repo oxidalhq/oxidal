@@ -27,6 +27,8 @@ export interface RigBlockVM {
   caption?: string;
   preview?: string;
   readings?: BlockReading[];
+  /** Every main control, when that is more than the readings. */
+  knobs?: BlockReading[];
   kind: BlockKind;
   on: boolean;
   /** Model artwork or gear glyph drawn inside the tile face. */

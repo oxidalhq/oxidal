@@ -3,7 +3,14 @@
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
 import type { StorybookConfig } from '@storybook/react-vite';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import remarkGfm from 'remark-gfm';
+
+// Your own photos can replace the drawn sample pictures while you work. Git
+// ignores the folder, and a built Storybook or a test never reads it.
+const pictures = fileURLToPath(new URL('../private-pictures', import.meta.url));
+const ownPictures = process.argv.includes('dev') && existsSync(pictures);
 
 const config: StorybookConfig = {
   stories: [
@@ -24,6 +31,7 @@ const config: StorybookConfig = {
   ],
   framework: { name: '@storybook/react-vite', options: {} },
   staticDirs: [
+    ...(ownPictures ? [pictures] : []),
     '../../../packages/ui/public',
     { from: '../../../apps/web/public/brand/effects', to: '/brand/effects' },
   ],

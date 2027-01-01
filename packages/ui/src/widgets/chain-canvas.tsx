@@ -577,7 +577,7 @@ export function ChainCanvas({
       }
       const card = {
         width: graph.cardSize?.width ?? CARD_W,
-        height: graph.cardSize?.height ?? 114,
+        height: (graph.cardSize?.height ?? 114) + (graph.cardSize?.below ?? 0),
       };
       const framed = frameSelection(
         { x, y, s },
@@ -607,6 +607,7 @@ export function ChainCanvas({
       fitRows,
       graph.cardSize?.width,
       graph.cardSize?.height,
+      graph.cardSize?.below,
     ],
   );
   // React Activity reconnects observers when returning from Perform. Preserve

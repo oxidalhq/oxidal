@@ -7,11 +7,13 @@ import type { ComponentProps } from 'react';
 import { expect, within } from 'storybook/test';
 
 import { type GlyphKey, glyphs } from '../lib/block-glyphs';
+import { useBlockStyle } from '../lib/block-style';
 import { CAPTURE_PICTURES } from '../lib/capture-picture';
+import { cn } from '../lib/cn';
 import { OXIDAL_EFFECT_IDS } from '../lib/oxidal-art';
 import { BlockGlyph } from './block-glyph';
+import { BlockStyleSetting } from './block-style-menu';
 import { CaptureArt } from './capture-art';
-import { CaptureArtworkSetting } from './capture-cover';
 import { EffectArt } from './effect-art';
 import { FocusCard } from './focus-card';
 
@@ -21,6 +23,7 @@ const reading = (label: string, value: string, varies = false) => ({
   label,
   value,
   varies,
+  at: 0.5,
 });
 const levels = (input: string, output: string, mix: string) => [
   reading('In', input),
@@ -87,12 +90,16 @@ const blocks: (Omit<Card, 'pin' | 'enabled'> & { on?: boolean })[] = [
 ];
 
 function Cards({ zoom = 'normal' }: { zoom?: 'normal' | 'far' }) {
+  const gear = useBlockStyle() === 'gear';
   return (
     <div className="mx-auto grid max-w-4xl gap-6 p-6">
-      <CaptureArtworkSetting />
+      <BlockStyleSetting />
       <div className="focus-rig" data-overview={zoom === 'far'}>
         <div
-          className="focus-stage flex flex-wrap gap-5"
+          className={cn(
+            'focus-stage flex flex-wrap',
+            gear ? 'items-center gap-x-28 gap-y-28' : 'gap-5',
+          )}
           style={
             {
               '--rf-card-width': '224px',
@@ -222,6 +229,22 @@ export const WithPictures: Story = {
     await expect(places.size).toBeLessThanOrEqual(2);
     for (const reading of canvasElement.querySelectorAll('.rf-block-summary'))
       await expect(reading).not.toBeVisible();
+  },
+};
+
+/** Each block is the gear itself, with its whole name below. */
+export const AsGear: Story = {
+  beforeEach: () => {
+    localStorage.setItem('oxidal.focus.capture-artwork', 'gear');
+    return () => localStorage.removeItem('oxidal.focus.capture-artwork');
+  },
+  play: async ({ canvasElement }) => {
+    const gear = canvasElement.querySelectorAll('[data-slot="gear-shape"]');
+    await expect(gear).toHaveLength(
+      canvasElement.querySelectorAll('[data-block] > button').length,
+    );
+    // Off is said in words, not only by the dark lamp.
+    await expect(within(canvasElement).getAllByText('Bypass')[0]).toBeVisible();
   },
 };
 

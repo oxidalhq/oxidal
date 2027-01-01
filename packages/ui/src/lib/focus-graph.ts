@@ -37,7 +37,11 @@ export function focusGraph(
       anchors.set(from, to);
   }
   // Leave space above each path for its label and the reorder grip.
-  const pitch = Math.max(ROW * 1.43, (source.cardSize?.height ?? 0) + 60);
+  const card = source.cardSize;
+  const pitch = Math.max(
+    ROW * 1.43,
+    (card?.height ?? 0) + Math.max(60, card?.below ?? 0),
+  );
   const nodes = source.nodes.map((n) => {
     const anchor = anchors.get(n.id) ?? n.id;
     const offset = drag?.[anchor] ?? offsets[anchor];

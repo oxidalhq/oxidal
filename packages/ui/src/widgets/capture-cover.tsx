@@ -2,88 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { ImagesSquare } from '@phosphor-icons/react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { Button } from '../components/ui/button';
-import { Switch } from '../components/ui/switch';
 import type { GlyphKey } from '../lib/block-glyphs';
+import { useBlockStyle } from '../lib/block-style';
 import type { OxidalEffectId } from '../lib/oxidal-art';
 import { usePhotoAttempt } from '../lib/photo-retry';
+import { contextKey, toneLogoSeen } from '../lib/tone-logo';
 import { CaptureArt } from './capture-art';
 import { EffectArt } from './effect-art';
-
-const key = 'oxidal.focus.capture-artwork';
-let temporary: boolean | undefined;
-
-function read() {
-  if (temporary !== undefined) return temporary;
-  try {
-    return window.localStorage.getItem(key) === 'on';
-  } catch {
-    return false;
-  }
-}
-
-function subscribe(refresh: () => void) {
-  window.addEventListener(key, refresh);
-  window.addEventListener('storage', refresh);
-  return () => {
-    window.removeEventListener(key, refresh);
-    window.removeEventListener('storage', refresh);
-  };
-}
-
-function change(enabled: boolean) {
-  try {
-    window.localStorage.setItem(key, enabled ? 'on' : 'off');
-    temporary = undefined;
-  } catch {
-    temporary = enabled;
-  }
-  window.dispatchEvent(new Event(key));
-}
-
-const off = () => false;
-
-/** The same setting as a button, for the canvas tools beside Map and Tree. */
-export function BlockPicturesButton() {
-  const enabled = useSyncExternalStore(subscribe, read, off);
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label="Block pictures"
-      title={enabled ? 'Hide block pictures' : 'Show block pictures'}
-      aria-pressed={enabled}
-      onClick={() => change(!enabled)}
-      // An upright phone has no room for it. The switch is also in Rig preferences.
-      className="max-[429px]:hidden"
-    >
-      <ImagesSquare weight={enabled ? 'fill' : 'regular'} aria-hidden="true" />
-    </Button>
-  );
-}
-
-export function CaptureArtworkSetting() {
-  const enabled = useSyncExternalStore(subscribe, read, off);
-  return (
-    <label className="flex min-h-12 items-center justify-between gap-3 px-2 py-2 text-sm">
-      <span className="grid gap-1">
-        Block pictures
-        <span className="text-xs text-muted-foreground">
-          Fill each block with its photo or picture. Select one to see its
-          settings.
-        </span>
-      </span>
-      <Switch
-        aria-label="Block pictures"
-        checked={enabled}
-        onCheckedChange={change}
-      />
-    </label>
-  );
-}
 
 /** An effect's picture, or plain gear for a capture, in place of a photo. */
 export function DrawingCover({
@@ -97,7 +24,7 @@ export function DrawingCover({
   /** Another plug-in, which shows the LV2 pedal. */
   lv2?: boolean;
 }) {
-  const enabled = useSyncExternalStore(subscribe, read, off);
+  const enabled = useBlockStyle() === 'pictures';
   if (!enabled) return null;
   return (
     <span data-slot="drawing-cover" aria-hidden="true">
@@ -112,7 +39,7 @@ export function DrawingCover({
 
 // A failed or pending request must leave the complete icon and label intact.
 export function CaptureCover({ src }: { src: string }) {
-  const enabled = useSyncExternalStore(subscribe, read, off);
+  const enabled = useBlockStyle() === 'pictures';
   return enabled ? <Picture key={src} src={src} /> : null;
 }
 
@@ -153,9 +80,6 @@ function Picture({ src }: { src: string }) {
   );
 }
 
-// A rig can be restored before the player has ever opened the catalogue.
-// Only allow the compact mark after a visible, loaded primary logo.
-const contextKey = 'oxidal.tone3000.logo-seen';
 export function ToneLogo({
   compact = false,
   className,
@@ -163,13 +87,7 @@ export function ToneLogo({
   compact?: boolean;
   className?: string;
 }) {
-  const [short] = useState(() => {
-    try {
-      return compact && sessionStorage.getItem(contextKey) === 'yes';
-    } catch {
-      return false;
-    }
-  });
+  const [short] = useState(() => compact && toneLogoSeen());
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const image = ref.current;

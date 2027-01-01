@@ -32,6 +32,7 @@ import './rig-focus.css';
 import './rig-overlays.css';
 import { Button } from '../components/ui/button';
 import { useConfirm } from '../components/ui/confirm';
+import { useBlockStyle } from '../lib/block-style';
 import { useChainCanvasControl } from '../lib/chain-canvas-control';
 import {
   focusDensity,
@@ -39,6 +40,7 @@ import {
   focusMeterInset,
 } from '../lib/focus-layout';
 import { FullscreenContext } from '../lib/fullscreen';
+import { gearCard } from '../lib/gear';
 import { autoDiscard, useSideLabels } from '../lib/rig-preferences';
 import {
   blocksOf,
@@ -61,8 +63,8 @@ import { MODELS } from '../patterns/swap.fixtures';
 import type { BlockModel } from '../widgets/block-editor';
 import { BlockFullEditor } from '../widgets/block-editor';
 import { SourceCard } from '../widgets/block-source';
+import { BlockStyleMenu } from '../widgets/block-style-menu';
 import type { CanvasNoteData } from '../widgets/canvas-note';
-import { BlockPicturesButton } from '../widgets/capture-cover';
 import { FocusHint, FocusZoom } from '../widgets/focus-zoom';
 import { PanZoom } from '../widgets/pan-zoom';
 import { PresetUnsaved } from '../widgets/preset-steps';
@@ -401,9 +403,15 @@ function Workspace({
     requestAnimationFrame(() => canvas.centre());
   }, [routing, canvas]);
   const { percent: sideLabels } = useSideLabels();
+  const style = useBlockStyle();
   const frame = {
     zoom,
-    cardSize: compact ? undefined : focusDesktopCard,
+    cardSize:
+      style === 'gear'
+        ? gearCard(compact)
+        : compact
+          ? undefined
+          : focusDesktopCard,
     right: short && open ? Math.min(440, window.innerWidth * 0.56) : 0,
     side: compact
       ? 0
@@ -582,6 +590,7 @@ function Workspace({
           style={
             {
               visibility: perform ? 'hidden' : undefined,
+              '--rf-gear-scale': gearCard(compact).scale,
               '--rf-card-width': frame.cardSize && frame.cardSize.width + 'px',
               '--rf-card-height':
                 frame.cardSize && frame.cardSize.height + 'px',
@@ -895,7 +904,7 @@ function Workspace({
                 {tree ? <Graph /> : <TreeStructure />}
                 <span className="rf-wide">{tree ? 'Map' : 'Tree'}</span>
               </Button>
-              <BlockPicturesButton />
+              <BlockStyleMenu />
               <FocusZoom canvas={canvas} compact={compact} />
               <Button
                 variant="ghost"

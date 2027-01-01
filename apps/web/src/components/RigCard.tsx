@@ -23,6 +23,7 @@ export function RigCard({ block: t, pin }: { block: RigBlockVM; pin: number }) {
       drawing={t.drawing}
       art={t.art}
       readings={t.readings}
+      knobs={t.knobs}
       summary={t.preview ?? (t.on ? '' : t.caption)}
     />
   );

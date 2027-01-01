@@ -52,7 +52,7 @@ import {
 } from '@oxidal/design-system/lib/rig-preferences';
 import { MetronomeButton } from '@oxidal/design-system/patterns/metronome';
 import { LoadingScreen } from '@oxidal/design-system/patterns/skeletons';
-import { CaptureArtworkSetting } from '@oxidal/design-system/widgets/capture-cover';
+import { BlockStyleSetting } from '@oxidal/design-system/widgets/block-style-menu';
 
 import type { RigControl, RigDocument } from '../../api';
 import { setCommands } from '../../commandStore';
@@ -285,7 +285,7 @@ export function FocusTools({
         <RigPreferences />
         {/* A menu row elsewhere: line it up with this page's edge. */}
         <div className="-mx-2">
-          <CaptureArtworkSetting />
+          <BlockStyleSetting />
         </div>
       </>
     );
