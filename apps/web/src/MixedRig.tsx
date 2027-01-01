@@ -39,6 +39,7 @@ import { RigPresetPanel } from './features/rig/RigPresetPanel';
 import { RigWorkspace } from './features/rig/RigWorkspace';
 import { SceneEditor } from './features/rig/SceneEditor';
 import { StompControls } from './features/rig/StompControls';
+import { useHeavyRigNotice } from './features/rig/useHeavyRigNotice';
 import { useMixedRigSession } from './features/rig/useMixedRigSession';
 import { GuitarPicker } from './GuitarSettings';
 import { friendlyError } from './lib/friendlyError';
@@ -104,6 +105,7 @@ export function MixedRig(props: {
     vm?.state.configured?.stream?.output?.period_frames,
   );
   const heavyAdvice = heavy ? rigLoadLine(heavy) : null;
+  useHeavyRigNotice(rig, epaper, props.onAudioSetup);
   const busyPointer = useDelayedFlag(
     !!rig.editing ||
       !!vm?.performSwitching ||

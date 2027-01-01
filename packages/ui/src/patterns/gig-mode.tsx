@@ -46,6 +46,12 @@ export type GigProps = {
   name: string;
   badge: string;
   status?: string;
+  /** A problem with the playing sound, with one tap to solve it. */
+  trouble?: {
+    title: string;
+    detail: string;
+    action?: { label: string; run: () => void };
+  };
   role: string;
   midi: string;
   guitar?: string;
@@ -115,6 +121,7 @@ export function GigMode({
   name,
   badge,
   status,
+  trouble,
   role,
   midi,
   guitar,
@@ -174,6 +181,7 @@ export function GigMode({
   const scene = choices[current];
   const alert = offline ? 'Connection lost · Last known sound' : status;
   const silent = !offline && sound?.muted;
+  const failing = !offline && !silent ? trouble : undefined;
   function openBank() {
     setPage(Math.floor(lastBank / 4));
     setSource(null);
@@ -311,6 +319,18 @@ export function GigMode({
           <strong>{loaded}</strong>
         )}
       </div>
+      {failing && (
+        <div className="gig-alarm">
+          <strong role="status">
+            {failing.title} <small>{failing.detail}</small>
+          </strong>
+          {failing.action && (
+            <button disabled={disabled} onClick={failing.action.run}>
+              {failing.action.label}
+            </button>
+          )}
+        </div>
+      )}
       {(offline || silent) && (
         <div className="gig-alarm">
           <strong role="status">

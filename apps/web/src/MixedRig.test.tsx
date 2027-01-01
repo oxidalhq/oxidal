@@ -21,6 +21,7 @@ import {
   keepReady,
   libraryCatalog,
   type Lv2Plugin,
+  monitoring,
   publishRig,
   rigAudioCommand,
   rigAudioState,
@@ -54,7 +55,7 @@ vi.mock('./api', () => ({
   })),
   setOrder: async () => ({ revision: 'one', entries: [] }),
   guitarProfiles: async () => null,
-  monitoring: async () => null,
+  monitoring: vi.fn(async () => null),
   midiMap: async () => ({ bank_profiles: [] }),
   keepReady: vi.fn(async () => ({ revisions: [] })),
   rigAudioState: vi.fn(),
@@ -1632,6 +1633,73 @@ function NoticeProbe() {
     </ul>
   );
 }
+
+it('offers Lite when the playing preset is too heavy, and changes nothing before the tap', async () => {
+  resetNotices();
+  vi.mocked(publishRig).mockReset();
+  vi.mocked(publishRig).mockResolvedValue({
+    revision: 'next',
+    manifest: { name: 'Test rig' },
+  } as never);
+  vi.mocked(libraryCatalog).mockResolvedValue({ items: [] } as never);
+  vi.mocked(rigLibrary).mockResolvedValue({ native_profile: 'p' } as never);
+  let reading = 0;
+  vi.mocked(monitoring).mockImplementation(async () => {
+    reading++;
+    return {
+      sequence: reading,
+      host: {},
+      stream: { input: { sample_rate: 48_000 } },
+      audio: {
+        frames: reading * 5 * 48_000,
+        deadline_misses: reading * 400,
+        process_us_p95: 1400,
+        deadline_us: 1333,
+      },
+    } as never;
+  });
+  const state = setup('mine', [], false, false, {
+    configured: {
+      revision: 'rig',
+      stream: { input: { sample_rate: 48_000 }, output: {} },
+    },
+  });
+  const saved = vi.mocked(rigDocument).getMockImplementation()!;
+  vi.mocked(rigDocument).mockImplementation(async (revision) => {
+    const document = await saved(revision);
+    document.manifest.requiredExtensions = [];
+    return document;
+  });
+  state.control!.authoring = [
+    {
+      node: 'amp',
+      status: {
+        settings: [{ target: 'block:full:slimSize', label: 'Size', value: 1 }],
+      },
+    },
+  ] as unknown as NonNullable<typeof state.control>['authoring'];
+  render(<NoticeProbe />);
+  const button = await screen.findByRole(
+    'button',
+    { name: 'Switch to Lite' },
+    { timeout: 6000 },
+  );
+  expect(screen.getByText(/This preset is too heavy/)).toBeVisible();
+  expect(publishRig).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  await waitFor(() => expect(publishRig).toHaveBeenCalledOnce());
+  const sent = JSON.parse(
+    vi.mocked(publishRig).mock.calls[0]![0].manifest_json,
+  );
+  expect(sent.extensions['urn:oxidal:processing:1']).toEqual({
+    enabled: true,
+    nam_size: 0,
+  });
+  // The saved preset stays: this is a working copy of it.
+  expect(vi.mocked(publishRig).mock.calls[0]![0].working).toBe(true);
+  cleanup();
+  vi.mocked(monitoring).mockImplementation(async () => null as never);
+}, 10_000);
 
 it('removes the selected block with Delete and brings it back with Undo, on a rig that is not playing', async () => {
   resetNotices();

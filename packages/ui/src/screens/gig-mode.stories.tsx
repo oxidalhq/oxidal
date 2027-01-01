@@ -11,6 +11,7 @@ import { ScreenAwakeContext, type WakeStatus } from '../lib/screen-awake';
 import { atlas, bank } from '../patterns/gig-guides';
 import { GigMode } from '../patterns/gig-mode';
 import { LevelSteps } from '../patterns/gig-sound';
+import { heavyRigNotice, heavyRigTrouble } from '../patterns/heavy-rig';
 import { SceneNote } from '../patterns/scene-note';
 import { useWakePreview } from '../patterns/screen-awake.demo';
 import { VenueEq } from '../widgets/venue-eq';
@@ -34,6 +35,7 @@ type Case =
   | 'Set list'
   | 'Song outside the bank'
   | 'Muted'
+  | 'Too heavy'
   | 'Chocolate Auto Scene'
   | 'Floor view'
   | 'No MIDI'
@@ -81,6 +83,7 @@ function GigPreview({
   const [panel, setPanel] = useState('');
   const [notice, setNotice] = useState('');
   const [muted, setMuted] = useState(scenario === 'Muted');
+  const [heavy, setHeavy] = useState(scenario === 'Too heavy');
   const [track, setTrack] = useState<'waiting' | 'cued' | 'playing'>('waiting');
   const [master, setMaster] = useState(-6);
   const [rig, setRig] = useState(scenario === 'Library' ? -1 : floor ? 24 : 0);
@@ -187,6 +190,17 @@ function GigPreview({
           readings={readings}
           input={-12}
           output={muted ? -60 : -6}
+          trouble={
+            heavy
+              ? heavyRigTrouble(
+                  heavyRigNotice({
+                    lite: true,
+                    protect: false,
+                    onLite: () => setHeavy(false),
+                  }),
+                )
+              : undefined
+          }
           role={
             scenario === 'No scenes'
               ? 'Single sound'
@@ -475,6 +489,30 @@ export const Muted: Story = {
     const screen = within(canvasElement);
     await expect(screen.getByRole('status')).toHaveTextContent('Output muted');
     await expect(screen.getByRole('button', { name: 'Unmute' })).toBeVisible();
+  },
+};
+/** One tap on stage when the preset needs more than the device has. */
+export const TooHeavy: Story = {
+  args: { scenario: 'Too heavy' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await expect(screen.getByRole('status')).toHaveTextContent(
+      'Preset too heavy',
+    );
+    await expect(
+      screen.getByRole('button', { name: 'Switch to Lite' }),
+    ).toBeVisible();
+  },
+};
+/** The tap clears the bar and leaves the scene as it was. */
+export const HeavyToLite: Story = {
+  args: { scenario: 'Too heavy' },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Switch to Lite' }),
+    );
+    await expect(screen.queryByText(/Preset too heavy/)).toBeNull();
   },
 };
 /** Unmuting clears the bar and leaves the scene and its pads as they were. */

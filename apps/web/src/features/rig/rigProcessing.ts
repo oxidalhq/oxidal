@@ -10,6 +10,8 @@ import type {
 import type { RigDocument } from '../../api';
 import type { NodeAuthoring, RigPublish } from '../../generated/contract';
 import { rigNodeLabel } from '../../rigDraft';
+import { rigBusy } from './mixedRigViewModel';
+import type { RigViewProps } from './useMixedRigSession';
 
 export const processingKey = 'urn:oxidal:processing:1';
 
@@ -58,6 +60,19 @@ export function processingInstances(
       },
     ];
   });
+}
+
+/** Why the playing rig's processing cannot change now, if anything. */
+export function processingBlocked(
+  vm: RigViewProps['vm'],
+  rig: RigViewProps['rig'],
+) {
+  if (vm.protected) return 'Turn off Protect to change rig performance.';
+  if (!vm.running) return 'Start this rig to change processing.';
+  if (vm.draftCount || rig.sceneSharing.conflict || rig.edit)
+    return 'Finish the current edit before changing processing.';
+  if (rigBusy(vm, rig)) return 'Wait for the rig to finish loading.';
+  return undefined;
 }
 
 /** Store a reversible preference separately from source settings and captures.

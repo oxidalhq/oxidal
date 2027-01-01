@@ -16,6 +16,7 @@
     "./patterns/countries": "./src/patterns/countries.ts",
     "./patterns/setup-steps": "./src/patterns/setup-steps.ts",
     "./patterns/metronome-model": "./src/patterns/metronome-model.ts",
+    "./patterns/heavy-rig": "./src/patterns/heavy-rig.ts",
     "./patterns/*": "./src/patterns/*.tsx",
     "./patterns/*.demo": null,
     "./patterns/*.fixture": null,

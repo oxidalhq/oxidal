@@ -5,9 +5,14 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 
 import { ScreenAwakeContext } from '@oxidal/design-system/lib/screen-awake';
+import { useNotices } from '@oxidal/design-system/notices';
 import type { GaplessEntry } from '@oxidal/design-system/patterns/gapless-bank';
 import { playingCue } from '@oxidal/design-system/patterns/gig-guides';
 import { GigMode } from '@oxidal/design-system/patterns/gig-mode';
+import {
+  HEAVY_RIG,
+  heavyRigTrouble,
+} from '@oxidal/design-system/patterns/heavy-rig';
 
 import {
   recallOccurrence,
@@ -116,6 +121,7 @@ export function GigStage({
   const { snapshot, disconnected } = useMonitorFeed(full ? 250 : 1000);
   const [order, setList] = useState<SetOrder>();
   const [notice, setNotice] = useState('');
+  const heavy = useNotices().find(({ id }) => id === HEAVY_RIG);
   const [sending, setSending] = useState(false);
   const [muting, setMuting] = useState(false);
   const lock = useRef(false);
@@ -317,6 +323,7 @@ export function GigStage({
           ? 'Clipping'
           : undefined)
       }
+      trouble={heavyRigTrouble(heavy)}
       current={current}
       scenes={scenes.map((s) => ({
         title: s.name,

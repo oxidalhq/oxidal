@@ -2454,7 +2454,7 @@ export function useMixedRigSession({
   };
 }
 
-type MixedRigSession = ReturnType<typeof useMixedRigSession>;
+export type MixedRigSession = ReturnType<typeof useMixedRigSession>;
 type MixedRigView = NonNullable<MixedRigSession['view']>;
 export type RigViewProps = { rig: MixedRigSession; vm: MixedRigView };
 

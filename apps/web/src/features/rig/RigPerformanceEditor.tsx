@@ -16,8 +16,8 @@ import {
   screenPerformance,
 } from '../../api';
 import { requestScreen } from '../../screenNavigation';
-import { rigBusy } from './mixedRigViewModel';
 import {
+  processingBlocked,
   processingEdit,
   processingInstances,
   processingKey,
@@ -82,15 +82,7 @@ export function RigPerformanceEditor({
     [session, revision, source, scenes],
   );
   if (!matching) return null;
-  const blocked = vm.protected
-    ? 'Turn off Protect to change rig performance.'
-    : !vm.running
-      ? 'Start this rig to change processing.'
-      : vm.draftCount || rig.sceneSharing.conflict || rig.edit
-        ? 'Finish the current edit before changing processing.'
-        : rigBusy(vm, rig)
-          ? 'Wait for the rig to finish loading.'
-          : undefined;
+  const blocked = processingBlocked(vm, rig);
 
   return (
     <RigPerformance
