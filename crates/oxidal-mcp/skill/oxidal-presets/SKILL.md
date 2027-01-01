@@ -166,16 +166,19 @@ After turning knobs with `adjust`, or when the player turned some, `save_changes
 
 ## Words players use
 
-| They say          | Try, one at a time                                                                         |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| Harsh, fizzy      | Oxidal Filter after the cabinet with High cut near 7 to 9 kHz; a darker cabinet; less gain |
-| Muddy, boomy      | Low cut near 80 to 120 Hz; a tighter drive before the amp; less reverb                     |
-| Thin              | A capture with more low end; a second amp in parallel; less low cut                        |
-| Lost in the band  | More mids from a mid-forward drive or amp; less reverb; less gain                          |
-| Stiff, no feel    | Less gain; an edge of breakup capture; back off a compressor                               |
-| Warmer            | A darker amp or cabinet, or tape echo with lower Tone                                      |
-| Bigger            | A second amp in parallel, a short room, stereo width; not more gain                        |
-| Too wet, far away | Lower Mix first, then shorter decay                                                        |
+| They say                    | Try, one at a time                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Harsh, fizzy                | Oxidal Filter after the cabinet with High cut near 7 to 9 kHz; a darker cabinet; less gain                    |
+| Hiss between notes          | Oxidal Gate before the drive and amp; less gain                                                               |
+| Hum, buzz, also under notes | Oxidal Hum first in the chain                                                                                 |
+| Uneven picking              | Oxidal Compressor before the amp                                                                              |
+| Muddy, boomy                | Low cut near 80 to 120 Hz; a 3 dB cut near 300 Hz with Oxidal EQ; a tighter drive before the amp; less reverb |
+| Thin                        | A capture with more low end; a second amp in parallel; less low cut                                           |
+| Lost in the band            | More mids with Oxidal EQ or from a mid-forward drive or amp; less reverb; less gain                           |
+| Stiff, no feel              | Less gain; an edge of breakup capture; back off a compressor                                                  |
+| Warmer                      | A darker amp or cabinet, or tape echo with lower Tone                                                         |
+| Bigger                      | A second amp in parallel, a short room, stereo width; not more gain                                           |
+| Too wet, far away           | Lower Mix first, then shorter decay                                                                           |
 
 ## Limits to be honest about
 
