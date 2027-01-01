@@ -167,6 +167,11 @@ under any preset.
 | Looks           | Dark for the stage, black on white for daylight. Nothing animates on e-paper. |
 | Protect         | The tuner stays available.                                                    |
 
+- On a screen at least 1024 px wide the tuner opens Large. **Tuner size** also
+  offers Small, Medium and XL, kept in this browser. Every size shrinks to fit
+  the window. Phones, upright tablets and full screen have no size choice.
+- **Full screen** on a screen that wide makes the dial as large as the window
+  allows.
 - With nothing playing, the tuner opens the interface itself with the last
   audio settings. That session is always muted and ends when the tuner closes.
 - A device that has never played anything has no audio settings yet, and the

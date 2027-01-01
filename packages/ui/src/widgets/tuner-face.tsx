@@ -21,6 +21,20 @@ function tunerNoteName(note: number) {
 const LOCK = 3;
 
 /**
+ * Text beside the strobe dial grows with the tuner's size (`--tuner-scale`),
+ * but no further than a low window has room for.
+ * @see docs/audio.md#tuner
+ */
+const READOUT = {
+  fontSize:
+    'clamp(var(--text-sm), calc(2.3dvh * var(--tuner-room, 1)), calc(var(--text-sm) * var(--tuner-scale, 1)))',
+};
+const SCALE_LINE = {
+  fontSize:
+    'clamp(var(--text-lg), calc(3.2dvh * var(--tuner-room, 1)), calc(var(--text-lg) * var(--tuner-scale, 1)))',
+};
+
+/**
  * The tuner, readable from the floor: the note name in the display size, a
  * cents scale with one needle, flat on the left and sharp on the right. In
  * tune turns the needle green and the name steady; otherwise amber. The
@@ -100,18 +114,24 @@ export function TunerFace({
               : 'Tuner: no note'
         }
         className={cn(
-          'grid w-full justify-items-center gap-4',
+          'grid min-h-0 w-full justify-items-center gap-4',
           size === 'lg' && 'gap-6',
         )}
       >
-        <div className="grid w-full justify-items-center gap-1">
-          <span className="small-caps text-sm font-medium opacity-70">
+        <div className="grid min-h-0 w-full justify-items-center gap-1">
+          <span
+            className="small-caps text-sm font-medium opacity-70"
+            style={precision ? READOUT : undefined}
+          >
             {heard
               ? `${frequency ? `${frequency.toFixed(precision ? 2 : 1)} Hz · ` : ''}A = ${reference} Hz`
               : idleLabel}
           </span>
           {precision ? (
-            <div className="w-full" style={{ color: ink }}>
+            <div
+              className="flex min-h-0 w-full flex-col"
+              style={{ color: ink }}
+            >
               <TunerStrobe
                 cents={heard ? cents : null}
                 name={name ?? '—'}
@@ -140,7 +160,14 @@ export function TunerFace({
             </span>
           )}
         </div>
-        <div className="grid w-full max-w-md gap-1">
+        <div
+          className={cn(
+            'grid w-full gap-1',
+            precision
+              ? 'max-w-[clamp(28rem,calc(80dvh*var(--tuner-room,1)),calc(28rem*var(--tuner-scale,1)))]'
+              : 'max-w-md',
+          )}
+        >
           {!precision && (
             <div className="relative h-10" aria-hidden="true">
               {/* Scale: ticks every 10 cents, a tall tick at 0. */}
@@ -182,6 +209,7 @@ export function TunerFace({
               'flex items-baseline justify-between small-caps font-medium',
               precision ? 'text-lg' : 'text-sm',
             )}
+            style={precision ? SCALE_LINE : undefined}
           >
             <span
               data-on={heard && !inTune && cents < 0}

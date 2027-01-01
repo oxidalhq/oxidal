@@ -62,7 +62,7 @@ export function TunerStrobe({
   }, [moving]);
   return (
     <svg
-      className="h-[clamp(7rem,36dvh,22rem)] w-full min-w-0"
+      className="h-[calc(clamp(7rem,36dvh,22rem)*var(--tuner-scale,1))] min-h-0 w-full min-w-0"
       viewBox="0 0 240 240"
       data-idle={cents === null}
     >

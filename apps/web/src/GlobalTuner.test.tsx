@@ -9,7 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { tuner as tunerApi, type TunerState } from './api';
@@ -21,12 +21,14 @@ vi.mock('./AdjustmentDialog', () => ({
     children,
     onCancel,
     className,
+    style,
   }: {
     children: ReactNode;
     onCancel: () => void;
     className?: string;
+    style?: CSSProperties;
   }) => (
-    <div role="dialog" className={className}>
+    <div role="dialog" className={className} style={style}>
       {children}
       <button onClick={onCancel}>Close</button>
     </div>
@@ -41,8 +43,19 @@ const listening = (frequency?: number): TunerState => ({
     : {}),
 });
 beforeEach(() => localStorage.clear());
+/** A window of this width, which answers the tuner's own width question. */
+function windowWidth(width: number) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: width >= Number(/min-width: (\d+)px/.exec(query)?.[1] ?? Infinity),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+const scale = () =>
+  screen.getByRole('dialog').style.getPropertyValue('--tuner-scale');
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
 
@@ -151,4 +164,65 @@ it('starts the next tuner session with the last confirmed monitoring choice', as
   await waitFor(() =>
     expect(tuner).toHaveBeenCalledWith({ enabled: true, output_muted: false }),
   );
+});
+
+it('opens Large on a wide screen and remembers another size', async () => {
+  windowWidth(1024);
+  tuner.mockResolvedValue(listening(110));
+  const view = render(<GlobalTuner onClose={vi.fn()} />);
+  expect(await screen.findByText('In tune')).toBeVisible();
+  expect(screen.getByRole('radiogroup', { name: 'Tuner size' })).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'Large' })).toBeChecked();
+  expect(scale()).toBe('1.5');
+  fireEvent.click(screen.getByRole('radio', { name: 'Small' }));
+  expect(scale()).toBe('1');
+  expect(localStorage.getItem('oxidal.tuner.size')).toBe('Small');
+  view.unmount();
+  render(<GlobalTuner onClose={vi.fn()} />);
+  expect(await screen.findByText('In tune')).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'Small' })).toBeChecked();
+  expect(scale()).toBe('1');
+});
+
+it('opens Large when the saved size is not one it knows', async () => {
+  windowWidth(1440);
+  localStorage.setItem('oxidal.tuner.size', 'Huge');
+  tuner.mockResolvedValue(listening(110));
+  render(<GlobalTuner onClose={vi.fn()} />);
+  expect(await screen.findByText('In tune')).toBeVisible();
+  expect(screen.getByRole('radio', { name: 'Large' })).toBeChecked();
+});
+
+it('offers no size on a narrow screen', async () => {
+  windowWidth(1023);
+  localStorage.setItem('oxidal.tuner.size', 'XL');
+  tuner.mockResolvedValue(listening(110));
+  render(<GlobalTuner onClose={vi.fn()} />);
+  expect(await screen.findByText('In tune')).toBeVisible();
+  expect(screen.queryByText('Tuner size')).toBeNull();
+  expect(screen.getByRole('dialog')).toHaveClass('max-w-2xl');
+  expect(scale()).toBe('');
+});
+
+it('fills a wide screen without a size choice and brings it back after', async () => {
+  windowWidth(1440);
+  tuner.mockResolvedValue(listening(110));
+  render(<GlobalTuner onClose={vi.fn()} />);
+  expect(await screen.findByText('In tune')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
+  expect(screen.queryByText('Tuner size')).toBeNull();
+  expect(Number(scale())).toBeGreaterThan(1.75);
+  fireEvent.click(screen.getByRole('button', { name: 'Smaller' }));
+  expect(screen.getByRole('radio', { name: 'Large' })).toBeChecked();
+  expect(scale()).toBe('1.5');
+});
+
+it('keeps one dial size in full screen on a narrow screen', async () => {
+  windowWidth(1023);
+  localStorage.setItem('oxidal.tuner.full', '1');
+  tuner.mockResolvedValue(listening(110));
+  render(<GlobalTuner onClose={vi.fn()} />);
+  expect(await screen.findByText('In tune')).toBeVisible();
+  expect(screen.getByRole('dialog')).toHaveClass('h-dvh');
+  expect(scale()).toBe('');
 });

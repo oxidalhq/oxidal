@@ -26,6 +26,15 @@ import {
   SegmentedControl,
 } from '@oxidal/design-system/components/segmented';
 import { StateNotice } from '@oxidal/design-system/components/states';
+import {
+  savedTunerSize,
+  TUNER_SIZE_WINDOW,
+  tunerFullScreenStyle,
+  tunerSizeClasses,
+  tunerSizeStyle,
+} from '@oxidal/design-system/lib/tuner-sizes';
+import { useMedia } from '@oxidal/design-system/lib/use-media';
+import { TunerSizeControl } from '@oxidal/design-system/patterns/tuner-size';
 import { TunerFace, TunerNote } from '@oxidal/design-system/widgets/tuner-face';
 
 import { AdjustmentDialog } from './AdjustmentDialog';
@@ -335,6 +344,11 @@ function TunerDialog({
     close,
     listening,
   } = owner;
+  const [size, setSize] = useState(() =>
+    savedTunerSize(recall('oxidal.tuner.size')),
+  );
+  const wide = useMedia(TUNER_SIZE_WINDOW);
+  const sized = wide && !full;
   const idleLabel = listening
     ? 'Play one string'
     : starting || !state
@@ -345,13 +359,21 @@ function TunerDialog({
       title="Tuner"
       className={
         full
-          ? `top-0! left-0 h-dvh max-h-none! w-screen max-w-none translate-none rounded-none border-0 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] ${look === 'night' ? 'bg-[var(--tuner-surface)] text-foreground [--background:var(--tuner-surface)] [--card:var(--tuner-surface)] [--foreground:var(--tuner-foreground)] [--input:var(--tuner-amber)] [--muted-foreground:var(--tuner-foreground)] [--muted:var(--tuner-surface)] [--raised:var(--tuner-surface)]' : ''}`
-          : 'max-w-2xl'
+          ? `${tunerSizeClasses.fullScreen} ${look === 'night' ? tunerSizeClasses.fullScreenNight : ''}`
+          : sized
+            ? tunerSizeClasses.dialog
+            : 'max-w-2xl'
+      }
+      style={
+        !wide ? undefined : full ? tunerFullScreenStyle : tunerSizeStyle(size)
       }
       onCancel={() => void close().then(onClose)}
     >
-      <div className="grid min-w-0 gap-4">
+      <div
+        className={`grid min-w-0 gap-4 ${wide ? tunerSizeClasses.content : ''}`}
+      >
         <TunerFace
+          className={wide ? tunerSizeClasses.face : undefined}
           precision
           still={slow}
           note={listening ? (pitch?.note ?? null) : null}
@@ -438,6 +460,15 @@ function TunerDialog({
             )}
             {full ? 'Smaller' : 'Full screen'}
           </Button>
+          {sized && (
+            <TunerSizeControl
+              value={size}
+              onValueChange={(next) => {
+                setSize(next);
+                remember('oxidal.tuner.size', next);
+              }}
+            />
+          )}
         </div>
       </div>
     </AdjustmentDialog>
