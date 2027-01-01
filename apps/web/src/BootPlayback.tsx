@@ -42,7 +42,7 @@ const POLICIES: [Policy, string, string][] = [
   [
     'follow',
     'Last session',
-    'Plays the last preset you played, as it was saved. Each preset you start or switch to replaces it.',
+    'Plays the last preset you played, as it was saved. If it was an unsaved copy, it comes back with your changes.',
   ],
   [
     'pinned',
@@ -76,12 +76,14 @@ export function BootPlayback({
     id: string;
     kind: string;
     name: string;
+    unsaved?: boolean;
   } | null>(null);
   const targetName =
     namedTarget?.id === startup?.target?.id &&
     namedTarget?.kind === startup?.target?.kind
       ? namedTarget?.name
       : '';
+  const unsavedCopy = !!targetName && !!namedTarget?.unsaved;
   const selectedNow =
     native?.start_on_boot || mixed?.start_on_boot || effects?.start_on_boot;
   useEffect(() => {
@@ -110,7 +112,11 @@ export function BootPlayback({
             (item) => item.kind === target?.kind && item.id === target.id,
           );
           if (alive)
-            setNamedTarget({ ...target, name: item?.name ?? 'Saved preset' });
+            setNamedTarget({
+              ...target,
+              name: item?.name ?? 'Saved preset',
+              unsaved: !!item?.working_of,
+            });
         })
         .catch(() => {
           if (alive) setNamedTarget({ ...target, name: 'Saved preset' });
@@ -286,7 +292,8 @@ export function BootPlayback({
               <>
                 {targetName || 'Reading name…'}
                 <span className="block font-mono break-all">
-                  Saved version {startup.target.id}
+                  {unsavedCopy ? 'Unsaved copy' : 'Saved version'}{' '}
+                  {startup.target.id}
                 </span>
               </>
             }
@@ -310,8 +317,9 @@ export function BootPlayback({
             each preset you start or switch to replaces it; browsing does not.
             With A preset, the saved version pinned here plays, and later edits
             do not change it. Missing hardware or files leave audio stopped with
-            a message; Oxidal never picks a different sound. Stop keeps this
-            preference.
+            a message; Oxidal never picks a different sound. Only when an
+            unsaved copy is gone does its saved original play instead. Stop
+            keeps this preference.
           </Caption>
           {native?.boot_error && <p role="alert">{native.boot_error}</p>}
         </SettingDisclosure>

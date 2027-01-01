@@ -1755,18 +1755,6 @@ impl Owner {
             return;
         }
         if let Some(settings) = self.confirmed.clone() {
-            let saved = self.root.parent().is_some_and(|root| {
-                oxidal_presets::CatalogStore::open(root.to_owned())
-                    .and_then(|catalog| {
-                        catalog
-                            .working_source(oxidal_presets::LibraryKind::Rig, &settings.revision)
-                            .map(|source| source.is_none())
-                    })
-                    .unwrap_or(false)
-            });
-            if !saved {
-                return;
-            }
             let settings = crate::audio_boot::saved_mixed(settings);
             let scene = self.state.control.as_ref().and_then(|control| {
                 let id = control.scene.as_ref()?;
@@ -2403,6 +2391,23 @@ impl Owner {
         }
         Ok(())
     }
+    /// What Last session opens at power-on. An unsaved copy comes back with the
+    /// knob changes that were on the card, or as the saved preset it was made
+    /// from when its files are gone.
+    fn reopen(&mut self, settings: StartRig, scene: Option<String>) -> (StartRig, Option<String>) {
+        if !self.boot.follows() {
+            return (settings, scene);
+        }
+        let opened =
+            crate::audio_boot::reopen(&self.root, settings, scene, self.confirmed.as_ref());
+        if opened.original {
+            self.restored_error = Some(
+                "Your unsaved copy could not be opened. The saved preset it was made from plays instead."
+                    .into(),
+            );
+        }
+        (opened.settings, opened.scene)
+    }
     fn wait_for_device(&mut self, settings: StartRig, scene: Option<String>) {
         let missing = !crate::device_wait::present(&settings.stream.output.endpoint);
         let stream = settings.stream.clone();
@@ -2677,6 +2682,7 @@ impl RigPlayback {
         tokio::spawn(async move {
             match boot {
                 Ok(Some(Choice::Mixed { settings, scene })) if owner.executable.is_some() => {
+                    let (settings, scene) = owner.reopen(settings, scene);
                     owner.wait_for_device(settings.clone(), scene.clone());
                     if let Err(error) = owner.start_with_scene(settings, None, scene).await {
                         owner.fault(error).await;
@@ -3533,6 +3539,7 @@ mod tests {
         let _serial = OWNER_TEST.lock().await;
         for mode in [
             "follow",
+            "unsaved",
             "pinned",
             "off",
             "failed",
@@ -3625,6 +3632,16 @@ mod tests {
             } else {
                 policy.set_follow(true).unwrap();
             }
+            if mode == "unsaved" {
+                oxidal_presets::CatalogStore::open(root.join("presets"))
+                    .unwrap()
+                    .mark_working(
+                        oxidal_presets::LibraryKind::Rig,
+                        &settings.revision,
+                        &"a".repeat(64),
+                    )
+                    .unwrap();
+            }
             let before = policy.startup();
             if mode == "storage_failed" {
                 std::fs::create_dir(root.join("presets/boot-audio.tmp")).unwrap();
@@ -3681,7 +3698,7 @@ mod tests {
                 assert!(role.awaiting_page);
                 assert_eq!(role.selected, None);
             }
-            if mode == "follow" {
+            if matches!(mode, "follow" | "unsaved") {
                 assert_eq!(policy.startup().target.unwrap().id, "b".repeat(64));
                 assert_eq!(
                     Policy::new(root.join("presets/boot-audio.json")).startup(),

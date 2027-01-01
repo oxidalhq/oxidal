@@ -360,7 +360,7 @@ export function BootPlayback({
           mode === 'off'
             ? 'Audio waits until you press Play.'
             : mode === 'last'
-              ? `Plays ${lastSession}, as it was saved. About 20 s after power-on.`
+              ? `Plays ${lastSession}. An unsaved copy comes back with your changes. About 20 s after power-on.`
               : 'Choose the preset in Library › Mine › ⋯ › Play when Oxidal starts.'
         }
       >

@@ -429,6 +429,74 @@ pub(super) fn saved_mixed(mut settings: StartRig) -> StartRig {
     }
     settings
 }
+/// What an unsaved copy opens as. See [`reopen`].
+pub(super) struct Reopened {
+    pub settings: StartRig,
+    pub scene: Option<String>,
+    /// The copy is gone, so this is the saved preset it was made from.
+    pub original: bool,
+}
+/// Only an unsaved copy differs from its start-up record: its knob changes are
+/// in the recovery record alone, and its files may be gone.
+pub(super) fn reopen(
+    bundles: &Path,
+    mut settings: StartRig,
+    scene: Option<String>,
+    recovered: Option<&StartRig>,
+) -> Reopened {
+    use oxidal_presets::{BundleStore, CatalogStore, LibraryKind::Rig};
+    let source = bundles
+        .parent()
+        .and_then(|root| CatalogStore::open(root.to_owned()).ok())
+        .and_then(|catalog| {
+            let source = catalog.working_source(Rig, &settings.revision).ok()?;
+            source.map(str::to_owned)
+        });
+    let Some(source) = source else {
+        return Reopened {
+            settings,
+            scene,
+            original: false,
+        };
+    };
+    let store = BundleStore::new(bundles.to_owned());
+    if store.read(&settings.revision).is_ok() {
+        if let Some(recall) = recovered
+            .filter(|last| last.revision == settings.revision)
+            .and_then(|last| last.recall.clone())
+        {
+            settings.recall = Some(recall);
+        }
+        return Reopened {
+            settings,
+            scene,
+            original: false,
+        };
+    }
+    let Ok(original) = store.read(&source) else {
+        // Neither can open. The worker reports what is missing.
+        return Reopened {
+            settings,
+            scene,
+            original: false,
+        };
+    };
+    let scene = scene.filter(|id| {
+        let scenes = original.manifest().scenes().ok().flatten();
+        scenes.is_some_and(|set| set.scenes.iter().any(|scene| &scene.id == id))
+    });
+    if let Some(index) = settings.prepared.iter().position(|p| p.revision == source) {
+        // The original may already be in the bank, which holds each preset once.
+        settings.prepared.remove(index);
+        settings.active_position -= usize::from(index < settings.active_position);
+    }
+    settings.revision = source;
+    Reopened {
+        settings: saved_mixed(settings),
+        scene,
+        original: true,
+    }
+}
 fn capture_saved(shared: &crate::Shared, capture: StartupCapture) -> Result<Choice, String> {
     use oxidal_audio::lifecycle::AudioPhase;
     let check = |session: &str, revision, phase| {
@@ -599,6 +667,71 @@ mod tests {
         assert!(Policy::new(path.clone()).follows());
         policy.set_follow(false).unwrap();
         assert!(!Policy::new(path).follows());
+        let _ = std::fs::remove_dir_all(root);
+    }
+    #[test]
+    fn an_unsaved_copy_reopens_with_its_changes_or_as_its_original() {
+        use oxidal_presets::{BundleStore, CatalogStore, LibraryKind::Rig};
+        let root = std::env::temp_dir().join(format!("oxidal-reopen-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let bundles = root.join("bundles");
+        let store = BundleStore::new(bundles.clone());
+        let saved = |name: &str| {
+            let manifest = json!({"format":"oxidal.preset","formatVersion":1,
+                "id":"0b8f8d4e-9a39-4a43-a0f2-3c8f3b6d9a11","name":name,
+                "tone3000":{"instances":[]},"resources":[],"requiredExtensions":[],"extensions":{},
+                "oxidal":{"graph":{"nodes":[
+                    {"id":"in","kind":"input","audioInputs":0,"audioOutputs":2},
+                    {"id":"out","kind":"output","audioInputs":2,"audioOutputs":0}],"edges":[
+                    {"from":{"node":"in","port":0},"to":{"node":"out","port":0}},
+                    {"from":{"node":"in","port":1},"to":{"node":"out","port":1}}]},"lv2":[],"recall":{"tails":"cut"}}});
+            let bytes = serde_json::to_vec(&manifest).unwrap();
+            let bundle = oxidal_presets::Bundle::from_parts(bytes, Default::default()).unwrap();
+            store.save(&bundle).unwrap()
+        };
+        let (original, copy) = (saved("Original"), saved("Copy"));
+        let input = json!({"endpoint":"hw:CARD=USB,DEV=0","direction":"capture","sample_rate":48000,"channels":2,"format":"s16","period_frames":128,"periods":3});
+        let mut output = input.clone();
+        output["direction"] = json!("playback");
+        let rig = |revision: &str, value: Option<f64>| -> StartRig {
+            let values: Vec<_> = value
+                .map(|value| json!({"target":{"kind":"lv2","node":"echo","symbol":"mix"},"value":value}))
+                .into_iter()
+                .collect();
+            serde_json::from_value(json!({"revision":revision,
+                "stream":{"input":input,"output":output,"input_map":[0,1],"output_map":[0,1]},
+                "active_position":1,
+                "prepared":[{"revision":original,"recall":null},{"revision":"c".repeat(64),"recall":null}],
+                "recall":{"source_revision":revision,"values":values}}))
+            .unwrap()
+        };
+        let turned = |opened: &Reopened| opened.settings.recall.as_ref().unwrap().values.len();
+        let scene = Some("scene-2".to_owned());
+        // A saved preset opens as it was saved, whatever was turned since.
+        let last = rig(&copy, Some(0.7));
+        let plain = reopen(&bundles, rig(&copy, None), scene.clone(), Some(&last));
+        assert_eq!((turned(&plain), plain.original), (0, false));
+        CatalogStore::open(root.clone())
+            .unwrap()
+            .mark_working(Rig, &copy, &original)
+            .unwrap();
+        let back = reopen(&bundles, rig(&copy, None), scene.clone(), Some(&last));
+        assert_eq!(back.settings.revision, copy);
+        assert_eq!((turned(&back), back.original), (1, false));
+        assert_eq!(back.scene, scene);
+        // Another preset's changes never reach it.
+        let other = rig(&"d".repeat(64), Some(0.7));
+        let back = reopen(&bundles, rig(&copy, None), None, Some(&other));
+        assert_eq!(turned(&back), 0);
+        // Without its files, the saved preset plays, and the bank stays valid.
+        std::fs::remove_dir_all(bundles.join(&copy)).unwrap();
+        let gone = reopen(&bundles, rig(&copy, None), scene, Some(&last));
+        assert!(gone.original);
+        assert_eq!(gone.settings.revision, original);
+        assert_eq!(gone.scene, None);
+        assert_eq!(gone.settings.prepared.len(), 1);
+        assert_eq!(gone.settings.active_position, 0);
+        gone.settings.validate().unwrap();
         let _ = std::fs::remove_dir_all(root);
     }
     #[test]
