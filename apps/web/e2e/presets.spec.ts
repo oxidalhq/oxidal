@@ -420,8 +420,15 @@ test('rig controls follow the actual session without example effects', async ({
   const picker = page.getByRole('button', { name: /^Playing preset/ });
   // A phone's capsule keeps its row for the name: Retry waits in the
   // opened capsule's tray.
-  const retry = await rigButton(page, 'Retry presets');
-  await expect(retry).toBeVisible();
+  // Right after the rotation the button can still be in the wide layout, so look again.
+  const retry = page.getByRole('button', {
+    name: 'Retry presets',
+    exact: true,
+  });
+  await expect(async () => {
+    await rigButton(page, 'Retry presets');
+    await expect(retry).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15000 });
   const pickerBox = (await picker.boundingBox())!;
   const retryBox = (await retry.boundingBox())!;
   expect(
@@ -5283,6 +5290,8 @@ test('mixed rig authoring presents parallel routing and guarded Save on small sc
   await expect(save).toBeDisabled();
   await expect(dialog.getByRole('status')).toContainText('The rig changed');
   state = { ...playing, control: { ...playing.control, revision: 4 } };
+  // Opened again before the page reads this, the dialog would be for the other preset.
+  await expect(save).toBeEnabled();
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await (await saveCopyButton(page)).click();
   await dialog.getByLabel('Preset name').fill('My parallel sound');
