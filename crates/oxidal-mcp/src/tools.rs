@@ -947,6 +947,7 @@ impl Tools {
                 notes.push(json!("This became a copy, because saving over the original would lose what is named below."));
             }
             notes.extend(lost.into_iter().map(Value::from));
+            notes.extend(edit::opening_note(manifest, &recipe).map(Value::from));
         }
         if let Some(recipe) = recipe.as_object_mut() {
             recipe.remove("replaces");

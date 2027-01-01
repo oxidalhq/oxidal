@@ -108,6 +108,21 @@ pub(crate) fn scenes(manifest: &Value) -> &Value {
         .find(|(k, _)| k.starts_with("urn:oxidal:scenes:"))
         .map_or(&Value::Null, |(_, v)| v)
 }
+/// A preset can open on a later scene, and a recipe opens on its first.
+pub fn opening_note(manifest: &Value, recipe: &Value) -> Option<String> {
+    let plan = scenes(manifest);
+    let opening = plan["initial_scene"].as_str()?;
+    let first = &list(recipe, "scenes").first()?;
+    if first["id"] == opening {
+        return None;
+    }
+    let name = list(plan, "scenes").iter().find(|s| s["id"] == opening)?;
+    Some(format!(
+        "{} was the scene that this preset opened on. It now opens on its first scene, {}. To change that, move another scene to the front.",
+        text(name, "name"),
+        text(first, "name")
+    ))
+}
 fn sizes(manifest: &Value) -> Value {
     let held = &manifest["extensions"]["urn:oxidal:native-settings:1"]["instances"];
     held.as_object()
@@ -1163,6 +1178,17 @@ mod tests {
             "Oxidal · Lead · Live"
         );
         assert_eq!(name_for("Oxidal · Lead", false), "Lead");
+    }
+    #[test]
+    fn a_preset_that_opened_on_a_later_scene_says_so() {
+        let all = json!([{"id": "scene-1", "name": "Rhythm"}, {"id": "scene-2", "name": "Lead"}]);
+        let saved = json!({"extensions": {"urn:oxidal:scenes:4": {"initial_scene": "scene-2", "scenes": all}}});
+        let note = opening_note(&saved, &json!({"scenes": all})).unwrap();
+        assert!(note.contains("Lead was the scene") && note.contains("first scene, Rhythm"));
+        // Not when the edit puts that scene first, or when nothing was chosen.
+        assert_eq!(opening_note(&saved, &json!({"scenes": [all[1]]})), None);
+        let usual = json!({"extensions": {"urn:oxidal:scenes:1": {"scenes": all}}});
+        assert_eq!(opening_note(&usual, &json!({"scenes": all})), None);
     }
     #[test]
     fn scenes_take_the_level_that_the_device_plays() {
