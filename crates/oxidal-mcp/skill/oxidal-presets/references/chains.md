@@ -22,6 +22,21 @@ A recipe is `before` → `paths` side by side → `after`. Inside any chain a bl
 | `off`      | Keys of blocks that are off. Any other block named in some scene is on    |
 | `level_db` | Louder or quieter than the other scenes, after the amp                    |
 
+### Level controls
+
+A `parallel` block with one lane and no blocks in it is a level control at that point in the chain:
+
+```json
+{
+  "parallel": { "level": { "blocks": [], "level": 0.75 } },
+  "key": "Rhythm-feed"
+}
+```
+
+Its level goes from 0 to 4, where 1 changes nothing. A scene changes it with `"blend": { "Rhythm-feed": { "level": 0.6 } }`. Before an amp capture it changes how hard the amp is driven, and so the tone. After the amp it only changes the loudness.
+
+Oxidal's own presets open with them: `<path>-feed` at the start of a path, and `output-level` at the end, which makes the scenes equally loud. Leave both as they are unless the player asks for another gain. For a louder scene use `level_db`.
+
 ## Which way to change a sound between scenes
 
 | Need                                      | Use                                                                                                          |

@@ -164,10 +164,7 @@ fn join(mut sources: Vec<(Value, Value)>, name: &str) -> Reply {
     let mut paths = json!({});
     let mut scenes = Vec::new();
     for (index, (r, scene)) in sources.iter_mut().enumerate() {
-        if r["paths"].as_object().is_some_and(|p| !p.is_empty())
-            || !scene["blend"].is_null()
-            || !scene["mix"].is_null()
-        {
+        if r["paths"].as_object().is_some_and(|p| !p.is_empty()) || !scene["mix"].is_null() {
             return Err("For different chains use serial presets. For a parallel rig choose scenes with the same routing.".into());
         }
         let lane = format!("lane{}", index + 1);
@@ -177,19 +174,22 @@ fn join(mut sources: Vec<(Value, Value)>, name: &str) -> Reply {
             .cloned()
             .collect();
         for b in &mut blocks {
-            if b["parallel"].is_object() {
+            if b["parallel"].is_object() && !recipe::is_level(b) {
                 return Err("Parallel sections need the same routing.".into());
             }
             if let Some(key) = b["key"].as_str() {
                 b["key"] = format!("{lane}-{key}").into();
             }
         }
-        if let Some(controls) = scene["set"].as_object() {
-            let mut renamed = json!({});
-            for (key, value) in controls {
-                renamed[format!("{lane}-{key}")] = value.clone();
+        // Only level controls are left to blend here.
+        for field in ["set", "blend"] {
+            if let Some(held) = scene[field].as_object() {
+                let mut renamed = json!({});
+                for (key, value) in held {
+                    renamed[format!("{lane}-{key}")] = value.clone();
+                }
+                scene[field] = renamed;
             }
-            scene["set"] = renamed;
         }
         if let Some(off) = scene["off"].as_array() {
             scene["off"] = json!(
@@ -673,6 +673,28 @@ mod tests {
         assert_eq!(r["scenes"][1]["set"]["lane2-drive"]["gain"], 4);
         assert_eq!(r["scenes"][1]["mix"], json!({"lane2":1.}));
         assert_eq!(r["scenes"][1]["level_db"], 2);
+    }
+
+    #[test]
+    fn level_controls_go_along_with_their_chain_but_other_sections_do_not() {
+        let with = |lanes: Value| {
+            let mut a = detached(source("One"));
+            let block = json!({"parallel": lanes, "key": "push"});
+            a["before"].as_array_mut().unwrap().push(block);
+            a["scenes"][0]["blend"] = json!({"push": {"level": 0.5}});
+            let b = detached(source("Two"));
+            let scenes = [a["scenes"][0].clone(), b["scenes"][1].clone()];
+            let [one, two] = scenes;
+            join(vec![(a, one), (b, two)], "Pair")
+        };
+        let r = with(json!({"level": []})).unwrap();
+        let lane = rows(&r["paths"], "lane1");
+        assert_eq!(lane.last().unwrap()["key"], "lane1-push");
+        assert_eq!(
+            r["scenes"][0]["blend"],
+            json!({"lane1-push": {"level": 0.5}})
+        );
+        assert!(with(json!({"level": [], "other": []})).is_err());
     }
 
     #[test]

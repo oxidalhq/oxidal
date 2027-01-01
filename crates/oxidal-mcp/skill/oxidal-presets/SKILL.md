@@ -124,7 +124,7 @@ An empty path is a dry path. Use it for the clean scene when the amp is shared.
 - Put them in the order they will be played. The first scene is the one that opens.
 - Each scene sets the level of every path. A path you leave out is silent.
 - `off` lists blocks that are off in a scene. One chain with blocks on and off costs less than several paths.
-- `blend` sets the levels inside a `parallel` block.
+- `blend` sets the levels inside a `parallel` block, and the level controls of an opened preset. A level control before an amp decides how hard the scene drives it, so keep it unless the player wants another gain.
 - `set` changes knobs of effects that have a `key`, up to 32 in the whole preset.
 - Do not balance loudness by hand. After `check_preset`, Oxidal plays every scene equally loud. Give a lead `level_db` 1.5 to 3.
 - A scene that measures 10 dB hotter than the clean one is normal for a drive. It is evened out after the amp, so the gain stays.

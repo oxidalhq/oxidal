@@ -72,6 +72,22 @@ struct Lane {
     level: f64,
     /// How much of the level reaches the left and right.
     sides: [f64; 2],
+    most: f64,
+}
+/// The highest level of a path, and of a level control. Oxidal plays no level
+/// above 4, which is 12 dB.
+pub const PATH_MOST: f64 = 1.5;
+pub const LEVEL_MOST: f64 = 4.0;
+/// A parallel block with one empty lane sets the level at its place in the
+/// chain. Before an amp, that is how hard the amp is driven.
+pub fn is_level(block: &Value) -> bool {
+    block["parallel"].as_object().is_some_and(|lanes| {
+        lanes.len() == 1
+            && lanes.values().all(|lane| {
+                let blocks = lane.as_array().or_else(|| lane["blocks"].as_array());
+                blocks.is_some_and(Vec::is_empty)
+            })
+    })
 }
 struct Rig<'a> {
     shelf: &'a Shelf<'a>,
@@ -432,6 +448,15 @@ impl Rig<'_> {
             return Err(format!("Two parallel sections have the key \"{key}\""));
         }
         let single = lanes.len() == 1;
+        // A dry main path is still a path.
+        let most = if key != "paths" && single && lanes[0].1.is_empty() {
+            LEVEL_MOST
+        } else {
+            PATH_MOST
+        };
+        if let Some((name, ..)) = lanes.iter().find(|(_, _, level, _)| *level > most) {
+            return Err(format!("Path {name}: level must be 0 to {most}"));
+        }
         self.sections.push(Section {
             key: key.into(),
             node: node.into(),
@@ -441,6 +466,7 @@ impl Rig<'_> {
                     name: name.clone(),
                     level: *level,
                     sides: *sides,
+                    most,
                 })
                 .collect(),
         });
@@ -498,6 +524,7 @@ fn lanes_of(lanes: &Value) -> Result<Vec<LaneParts<'_>>, String> {
     if lanes.len() > 12 {
         return Err("Use up to 12 paths side by side.".into());
     }
+    let single = lanes.len() == 1;
     lanes
         .iter()
         .map(|(name, lane)| {
@@ -511,7 +538,12 @@ fn lanes_of(lanes: &Value) -> Result<Vec<LaneParts<'_>>, String> {
                     .filter(|v| (low..=high).contains(v))
                     .ok_or_else(|| format!("Path {name}: {key} must be {low} to {high}"))
             };
-            let level = number("level", 1.0, 0.0, 1.5)?;
+            let most = if single && blocks.is_empty() {
+                LEVEL_MOST
+            } else {
+                PATH_MOST
+            };
+            let level = number("level", 1.0, 0.0, most)?;
             let pan = number("pan", 0.0, -1.0, 1.0)?;
             Ok((
                 name.clone(),
@@ -646,6 +678,11 @@ pub fn sketch(recipe: &Value, shelf: &Shelf) -> String {
         blocks
             .iter()
             .map(|b| {
+                if is_level(b) {
+                    return b["key"]
+                        .as_str()
+                        .map_or_else(|| "Level".to_owned(), |key| format!("Level ({key})"));
+                }
                 if b["parallel"].is_object() {
                     return section(&b["parallel"], shelf);
                 }
@@ -728,9 +765,12 @@ fn levels(
             None => Ok(lane.level),
             Some(v) => v
                 .as_f64()
-                .filter(|v| (0.0..=1.5).contains(v))
+                .filter(|v| (0.0..=lane.most).contains(v))
                 .ok_or_else(|| {
-                    format!("Scene {title}: the level of {} must be 0 to 1.5", lane.name)
+                    format!(
+                        "Scene {title}: the level of {} must be 0 to {}",
+                        lane.name, lane.most
+                    )
                 }),
         })
         .collect()
@@ -1019,7 +1059,10 @@ pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
     {
         plan["branches"] = lanes.iter().flat_map(|s| s.lanes.iter().enumerate().map(move |(port, lane)| {
             let gains: Vec<_> = (0..2).map(|side| json!({"node": format!("{}-return-{side}", s.node), "port": port, "value": lane.sides[side]})).collect();
-            json!({"id": format!("{}-{}", s.node, port + 1), "name": lane.name, "gains": gains})
+            // The app lists these by name, and every level control has the same lane.
+            let plain = !s.key.trim().is_empty() && s.key.len() <= 128 && !s.key.contains(char::is_control);
+            let name = if lane.most > PATH_MOST && plain { &s.key } else { &lane.name };
+            json!({"id": format!("{}-{}", s.node, port + 1), "name": name, "gains": gains})
         })).collect();
     }
     let mut kept = recipe.clone();
@@ -1343,5 +1386,66 @@ mod tests {
         assert!(uri("tape").unwrap_err().contains("Tape Delay, Tape Echo"));
         assert!(uri("").is_err());
         assert!(uri("fuzz").unwrap_err().contains("is installed"));
+    }
+    #[test]
+    fn a_level_control_sets_the_level_where_it_stands() {
+        let recipe = json!({"name": "A", "after": [{"parallel": {"level": []}, "key": "push"}, {"gear": "2:1"}],
+            "scenes": [{"name": "One"}, {"name": "Two", "blend": {"push": {"level": 0.5}}}]});
+        let (rig, _, _) = run(recipe.clone()).unwrap();
+        let graph = &rig["oxidal"]["graph"];
+        let amp = list(graph, "nodes")
+            .iter()
+            .find(|n| n["kind"] == "tone3000")
+            .unwrap();
+        let wire = list(graph, "edges")
+            .iter()
+            .find(|e| e["to"]["node"] == amp["id"])
+            .unwrap();
+        let plan = &rig["extensions"]["urn:oxidal:scenes:1"];
+        let level = |scene: &Value| {
+            let gains = list(scene, "gains").iter();
+            let mut here = gains.filter(|g| g["node"] == wire["from"]["node"]);
+            here.next().unwrap()["value"].as_f64().unwrap()
+        };
+        let levels: Vec<_> = list(plan, "scenes").iter().map(level).collect();
+        assert_eq!(levels, [1.0, 0.5]);
+        // The app lists it under its own name.
+        assert_eq!(plan["branches"][1]["name"], "push");
+        let (captures, plugins) = shelf();
+        let shelf = Shelf {
+            captures: &captures,
+            plugins: &plugins,
+            profile: "p".into(),
+            interface: Interface::default(),
+        };
+        assert!(sketch(&recipe, &shelf).starts_with("IN > Level (push) > "));
+    }
+    #[test]
+    fn only_a_level_control_goes_above_the_limit_of_a_path() {
+        let with = |lanes: Value, level: f64| {
+            run(
+                json!({"name": "A", "after": [{"gear": "2:1"}, {"parallel": lanes, "key": "side"}],
+                "scenes": [{"name": "One"}, {"name": "Two", "blend": {"side": {"a": level}}}]}),
+            )
+        };
+        assert!(with(json!({"a": []}), 4.0).is_ok());
+        assert!(with(json!({"a": []}), 4.1).unwrap_err().contains("0 to 4"));
+        for lanes in [
+            json!({"a": [{"effect": "Echo"}]}),
+            json!({"a": [], "b": []}),
+        ] {
+            assert!(with(lanes, 1.6).unwrap_err().contains("0 to 1.5"));
+        }
+        let main = |level: f64, mix: f64| {
+            run(
+                json!({"name": "A", "paths": {"main": {"blocks": [], "level": level}},
+                "after": [{"gear": "2:1"}], "scenes": [{"name": "One", "mix": {"main": mix}}]}),
+            )
+        };
+        let made = main(1.5, 1.5).unwrap().0;
+        let plan = &made["extensions"]["urn:oxidal:scenes:1"];
+        assert_eq!(plan["branches"][0]["name"], "main");
+        assert!(main(1.6, 1.0).unwrap_err().contains("0 to 1.5"));
+        assert!(main(1.0, 1.6).unwrap_err().contains("0 to 1.5"));
     }
 }
