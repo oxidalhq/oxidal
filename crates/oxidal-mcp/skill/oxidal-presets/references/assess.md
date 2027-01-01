@@ -46,15 +46,16 @@ Change one thing, then compare. The topic `listening` explains the numbers.
 
 There can be three kinds of gate:
 
-| Gate                          | Where                                  | Good for                             |
-| ----------------------------- | -------------------------------------- | ------------------------------------ |
-| The guitar's profile          | Before the whole rig, for every preset | Hum and hiss of the guitar           |
-| `gate…` settings of a capture | At the input of that TONE3000 block    | Noise going into one amp             |
-| Oxidal Gate                   | Anywhere in the chain                  | Noise that a fuzz, drive or amp adds |
+| Gate                          | Where                                  | Good for                     |
+| ----------------------------- | -------------------------------------- | ---------------------------- |
+| The guitar's profile          | Before the whole rig, for every preset | Hum and hiss of the guitar   |
+| `gate…` settings of a capture | At the input of that TONE3000 block    | Noise going into one amp     |
+| Oxidal Gate                   | Anywhere, first before the drive       | Noise in one preset or scene |
 
-- Put a gate after the block that makes the noise and before Echo, Bloom, Moment or Hold. After them it cuts their tails.
+- Put a gate before the drive and amp first. They mostly make the guitar's own noise louder, and after them notes and noise are close together. Use one after a drive only when that block adds noise itself.
+- Keep it before Echo, Bloom, Moment or Hold. After them it cuts their tails.
 - Its threshold is a level at its own place. Scenes with different gain before it may each need their own.
-- A gate works between notes only. Oxidal Hum also takes mains hum away under notes. Put it first, with no gate before it. The guitar profile's gate counts too: it must be off, and then Oxidal Gate can go later in the chain.
+- A gate works between notes only. Oxidal Hum also takes mains hum away under notes. Put it first, with no gate before it. The guitar profile's gate counts too: it must be off, and then Oxidal Gate can go right after Hum.
 - A compressor lifts noise with the quiet notes. Put the gate before it.
 - Two gates in a row can each cut note ends. Check the others before adding one.
 - `pause_noise_db` in `listen` shows the noise in the pauses, if the recording has one.

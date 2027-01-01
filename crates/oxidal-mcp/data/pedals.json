@@ -31,7 +31,7 @@
   },
   "gate": {
     "kind": "noise",
-    "place": "after a fuzz or drive, before delay and reverb",
+    "place": "before the drive and amp, after Hum, before delay and reverb; after a drive only when that block adds noise itself",
     "latency": "none",
     "tail": "Cuts any tail that comes before it.",
     "input_level": "The threshold is a fixed level at the gate's own place. Changing the drive before it means setting the threshold again.",

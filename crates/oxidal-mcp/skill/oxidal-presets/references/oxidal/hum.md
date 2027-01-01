@@ -48,7 +48,7 @@ Notes at 49, 98, 100, 110 and 147 Hz lose less than 0.01 dB while playing. Fixed
 - **Before compressors, modulation and delay,** for the same reason.
 - **Never after a gate.** A gate silences the pauses. Oxidal Hum then hears that the hum is gone and lets go of it, so the next note brings the hum back. The gate in the guitar's profile comes before the whole rig: turn it off, or move the gating behind Oxidal Hum.
 
-**With Oxidal Gate:** put Hum first and Gate later, such as after the drive. Hum lowers the steady tones, also under notes. Gate lowers the hiss that is left between notes. With less hum, Gate's Threshold can often be set lower, so note ends last longer.
+**With Oxidal Gate:** put Hum first and Gate right after it, before the drive. Hum lowers the steady tones, also under notes. Gate lowers the hiss that is left between notes. With less hum, Gate's Threshold can often be set lower, so note ends last longer.
 
 **When Oxidal Filter is enough:** for rumble below the lowest note, or buzz above everything you want to hear. A low cut does not remove the multiples that lie among the notes.
 

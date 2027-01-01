@@ -316,7 +316,7 @@ pub fn review(recipe: &Value, stored: &Value, shelf: &Shelf) -> Vec<Value> {
         review.say(
             &loud,
             "There is a lot of gain and no gate block. The gate of the guitar's profile may already be on.",
-            "If the player hears noise between notes, put Oxidal Gate after the last drive and before delay and reverb.".into(),
+            "If the player hears noise between notes, put Oxidal Gate before the first drive or amp, after Hum if there is one.".into(),
         );
     }
     review.found
