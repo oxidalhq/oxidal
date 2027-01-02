@@ -89,6 +89,16 @@ choose goes on Path 1 and Path 2 starts dry, with **+ Add effect** to fill it.
   separate path or nesting limit: a rig holds up to 1024 nodes in all
   (`MAX_RIG_NODES` in `crates/oxidal-graph`), and the device's DSP and CPU
   load set the practical limit well before that.
+- **Align paths** and **Match paths** work on paths that play together. Oxidal
+  plays a test riff through the current sound in the background and compares
+  the paths where they join. Playing continues while it listens.
+  - **Align paths** compares each path with Path 1. It turns over a path that is
+    upside down and lets the earlier paths wait, so that two captures of one amp
+    add up instead of cancelling. It changes the whole preset, with a short
+    restart. Paths that share too little stay as they are.
+  - **Match paths** turns the louder paths down until all are equally loud. It
+    changes the current sound only, and keeps each path's pan and polarity.
+  - **Undo** takes either back. **Remove delay** clears a saved delay.
 - **Moving blocks.** Drag a block to any gap, within a path or across paths.
   Without a pointer, focus the block and press Alt with an arrow key.
 - **E-paper.** With the E-paper display setting the chain is a numbered list

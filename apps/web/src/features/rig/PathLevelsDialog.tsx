@@ -7,13 +7,15 @@ import { useState } from 'react';
 import { Button } from '@oxidal/design-system/components/button';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
+import { PathTools } from '@oxidal/design-system/widgets/path-tools';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
-import type { IdStep } from '../../rigChain';
+import { findSplit, type IdStep } from '../../rigChain';
 import { routePath, routeSplitAddPath } from '../../rigRoute';
 import { rigBusy } from './mixedRigViewModel';
 import { PathLevel } from './PathLevel';
 import type { RigViewProps } from './useMixedRigSession';
+import { usePathTools } from './usePathTools';
 
 /** Blocks on a path, nested splits included. */
 const blocksOn = (steps: IdStep[]): number =>
@@ -34,6 +36,11 @@ export function PathLevelsDialog({ rig, vm }: RigViewProps) {
   const { editChain, routingSplit, setPathSides, setRoutingSplit } = rig;
   const { editable, fullRoute, state } = vm;
   const waiting = rigBusy(vm, rig);
+  // Some presets are drawn from their graph and have no editable route.
+  const split = routingSplit
+    ? findSplit(fullRoute ?? vm.canvasRoute, routingSplit)
+    : undefined;
+  const compared = usePathTools({ rig, vm }, split);
   /** Remove path waiting for confirmation: it has effects. */
   const [removing, setRemoving] = useState<{
     split: string;
@@ -71,20 +78,6 @@ export function PathLevelsDialog({ rig, vm }: RigViewProps) {
       )}
       {routingSplit &&
         (() => {
-          const split = (function find(
-            steps: typeof fullRoute,
-          ): Exclude<NonNullable<typeof fullRoute>[number], string> | null {
-            for (const step of steps ?? []) {
-              if (typeof step === 'string') continue;
-              if (step.split === routingSplit) return step;
-              for (const branch of step.branches) {
-                const inner = find(branch);
-                if (inner) return inner;
-              }
-            }
-            return null;
-            // Some presets are drawn from their graph and have no editable route.
-          })(fullRoute ?? vm.canvasRoute);
           const live =
             !!split &&
             !!state.control?.controls.some(
@@ -188,6 +181,7 @@ export function PathLevelsDialog({ rig, vm }: RigViewProps) {
                   );
                 })}
               </div>
+              {compared && <PathTools {...compared.tools} />}
               {editable && (
                 <ActionRow>
                   <Button

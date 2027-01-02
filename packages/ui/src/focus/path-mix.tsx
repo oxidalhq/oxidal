@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Keep this notice when copying or adapting this file. See LICENSE and THIRD_PARTY.md for reuse terms.
 
-import { type ReactNode, useContext, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../components/ui/button';
 import { Slider } from '../components/ui/slider';
@@ -14,6 +14,7 @@ import {
 } from '../lib/route';
 import type { BlockModel } from '../widgets/block-editor';
 import { PathRow } from '../widgets/path-row';
+import { type PathTool, PathTools } from '../widgets/path-tools';
 import { SILENT } from '../widgets/scene-editor';
 import { KnobView } from './knob-view';
 import type { Sound } from './session-model';
@@ -113,7 +114,64 @@ function LivePathMix(props: PathMixProps) {
           />
         );
       })}
+      {owner.branches.length > 1 && <SamplePathTools {...props} />}
     </div>
+  );
+}
+
+/** Stands in for the device, which listens to the paths: in this sample the
+ * second path is always upside down and 3 dB too loud. */
+function SamplePathTools({ owner, sound, edit }: PathMixProps) {
+  const [working, setWorking] = useState<PathTool | null>(null);
+  const [note, setNote] = useState('');
+  const [before, setBefore] = useState<Partial<Sound> | null>(null);
+  const timer = useRef<number>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const run = (tool: PathTool) => {
+    setWorking(tool);
+    timer.current = window.setTimeout(() => {
+      setWorking(null);
+      setBefore({ route: sound.route, balance: sound.balance });
+      const second = sound.balance?.[owner.id]?.[1] ?? {
+        pan: 0,
+        invert: false,
+      };
+      if (tool === 'align') {
+        setNote(
+          second.invert
+            ? 'These paths already line up.'
+            : 'Flipped path 2. The paths line up now.',
+        );
+        if (second.invert) setBefore(null);
+        else
+          edit({
+            balance: withBalance(
+              { sound, owner, index: 1 },
+              { ...second, invert: true },
+            ),
+          });
+        return;
+      }
+      const level = owner.levels?.[1] ?? 0;
+      setNote('Turned path 2 down 3.0 dB. The paths are equally loud.');
+      edit({ route: setBranchLevel(sound.route, owner.id, 1, level - 3) });
+    }, 900);
+  };
+  return (
+    <PathTools
+      working={working}
+      note={note}
+      onRun={run}
+      onUndo={
+        before
+          ? () => {
+              edit(before);
+              setBefore(null);
+              setNote('');
+            }
+          : undefined
+      }
+    />
   );
 }
 

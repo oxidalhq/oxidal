@@ -23,9 +23,16 @@ import {
 } from '@oxidal/design-system/components/dropdown-menu';
 import { ActionRow } from '@oxidal/design-system/components/form-layout';
 import { Caption } from '@oxidal/design-system/components/text';
+import { PathTools } from '@oxidal/design-system/widgets/path-tools';
 
 import { AdjustmentDialog } from '../../AdjustmentDialog';
-import { type IdStep, routeAfter } from '../../rigChain';
+import {
+  chainRoute,
+  findSplit,
+  type IdStep,
+  routeAfter,
+  routeSpot,
+} from '../../rigChain';
 import {
   routeAddPath,
   routeDuplicate,
@@ -36,8 +43,7 @@ import { blockRouting } from './blockRouting';
 import { rigBusy, rigEditBusy } from './mixedRigViewModel';
 import { PathLevel } from './PathLevel';
 import type { RigViewProps } from './useMixedRigSession';
-
-type Split = Exclude<IdStep, string>;
+import { usePathTools } from './usePathTools';
 
 const blocksOn = (steps: IdStep[]): number =>
   steps.reduce(
@@ -48,18 +54,6 @@ const blocksOn = (steps: IdStep[]): number =>
         : s.branches.reduce((m, b) => m + blocksOn(b), 0)),
     0,
   );
-
-function findSplit(steps: IdStep[] | null, id?: string): Split | undefined {
-  for (const step of steps ?? []) {
-    if (typeof step === 'string') continue;
-    if (step.split === id) return step;
-    for (const branch of step.branches) {
-      const inner = findSplit(branch, id);
-      if (inner) return inner;
-    }
-  }
-  return undefined;
-}
 
 /**
  * Where the selected block sits and how its paths are mixed. It takes the
@@ -78,6 +72,18 @@ export function FocusRouting({
     effects: number;
   } | null>(null);
   const facts = blockRouting(rig, vm);
+  // A rig whose paths cannot be edited here, such as one an assistant built or
+  // one with scenes that blend them, can still have them lined up. The map's
+  // own route is for drawing only, so the preset says which paths these are.
+  const graph = rig.matching?.manifest.oxidal?.graph;
+  const route = vm.fullRoute ?? (graph ? chainRoute(graph, true) : null);
+  const compared = usePathTools(
+    { rig, vm },
+    findSplit(
+      route,
+      routeSpot(route, vm.selected?.id ?? '')?.owners.at(-1)?.split,
+    ),
+  );
   if (!facts || !vm.selected || !vm.selectedView) return null;
   const { owner, movable, removable, routable, inSplit, full, why } = facts;
   const { id } = vm.selected;
@@ -128,6 +134,37 @@ export function FocusRouting({
     setRemoving(null);
     void rig.editChain((route) => routePath(route, from, path, 'remove'));
   };
+  const actions = (
+    <>
+      {split && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={waits || full}
+          onClick={() =>
+            void rig.editChain((route) => routeSplitAddPath(route, split.split))
+          }
+        >
+          <Plus /> Add path
+        </Button>
+      )}
+      {routable && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={waits}
+          title={
+            vm.selectedView.block.kind === 'cab'
+              ? 'Starts a dual cab: the empty path takes a second cab.'
+              : undefined
+          }
+          onClick={() => void rig.editChain((route) => routeAddPath(route, id))}
+        >
+          <GitBranch /> Split here
+        </Button>
+      )}
+    </>
+  );
   return (
     <div
       className="grid min-w-0 gap-2"
@@ -304,39 +341,11 @@ export function FocusRouting({
           Start audio to set each path's level and pan.
         </Caption>
       )}
-      <div className="flex items-center gap-1 empty:hidden">
-        {split && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={waits || full}
-            onClick={() =>
-              void rig.editChain((route) =>
-                routeSplitAddPath(route, split.split),
-              )
-            }
-          >
-            <Plus /> Add path
-          </Button>
-        )}
-        {routable && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={waits}
-            title={
-              vm.selectedView.block.kind === 'cab'
-                ? 'Starts a dual cab: the empty path takes a second cab.'
-                : undefined
-            }
-            onClick={() =>
-              void rig.editChain((route) => routeAddPath(route, id))
-            }
-          >
-            <GitBranch /> Split here
-          </Button>
-        )}
-      </div>
+      {compared && (inSplit || compared.together) ? (
+        <PathTools {...compared.tools}>{actions}</PathTools>
+      ) : (
+        <div className="flex items-center gap-1 empty:hidden">{actions}</div>
+      )}
       {!vm.running && vm.selected.kind === 'tone3000' && (
         <Caption className="m-0">
           The blocks and settings inside a TONE3000 preset need audio. Resume

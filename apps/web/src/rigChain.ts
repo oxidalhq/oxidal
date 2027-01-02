@@ -125,6 +125,22 @@ export type IdStep =
       branches: IdStep[][];
     };
 
+/** The split with this id, at any depth. */
+export function findSplit(
+  steps: IdStep[] | null,
+  id?: string,
+): Exclude<IdStep, string> | undefined {
+  for (const step of steps ?? []) {
+    if (typeof step === 'string') continue;
+    if (step.split === id) return step;
+    for (const branch of step.branches) {
+      const inner = findSplit(branch, id);
+      if (inner) return inner;
+    }
+  }
+  return undefined;
+}
+
 /** The route with the path gains now sounding, for drawing only: a level or
  * pan moved since the last save shows at once. `gain` reads one merge input,
  * or undefined where the rig has no live value. Scene lanes keep theirs, as

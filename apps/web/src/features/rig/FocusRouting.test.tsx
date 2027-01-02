@@ -148,3 +148,57 @@ it('says levels need audio only while audio is stopped', () => {
   render(<FocusRouting {...props().view} />);
   expect(screen.queryByText(/Start audio to set each path/)).toBeNull();
 });
+
+it('lines up the amps of a preset whose routing cannot be edited here', () => {
+  const levels = (left: number, right: number) => ({
+    // An assistant's preset numbers its two sides.
+    control: {
+      controls: [0, 1].flatMap((side) =>
+        [left, right].map((value, port) => ({
+          ...merge('', port, value),
+          target: { kind: 'merge', node: `scene-return-${side}`, port },
+        })),
+      ),
+    },
+  });
+  const built = {
+    editable: false,
+    fullRoute: null,
+    selectedSpot: null,
+    selected: { id: 'amp-1', kind: 'tone3000' },
+  };
+  const side = (n: number) => [
+    ['in', n, `scene-input-${n}`, 0],
+    [`scene-input-${n}`, 0, 'amp-1', n],
+    [`scene-input-${n}`, 1, 'amp-2', n],
+    ['amp-1', n, `scene-return-${n}`, 0],
+    ['amp-2', n, `scene-return-${n}`, 1],
+    [`scene-return-${n}`, 0, 'out', n],
+  ];
+  const graph = {
+    nodes: [
+      { id: 'in', kind: 'input' },
+      { id: 'out', kind: 'output' },
+      ...['amp-1', 'amp-2'].map((id) => ({ id, kind: 'tone3000' })),
+      ...[0, 1].flatMap((n) => [
+        { id: `scene-input-${n}`, kind: 'split' },
+        { id: `scene-return-${n}`, kind: 'merge', inputGains: [1, 0] },
+      ]),
+    ],
+    edges: [...side(0), ...side(1)].map(([from, out, to, into]) => ({
+      from: { node: from, port: out },
+      to: { node: to, port: into },
+    })),
+  };
+  const matching = { manifest: { oxidal: { graph } } };
+  const { view } = props({ ...built, state: levels(0.7, 0.7) });
+  Object.assign(view.rig, { matching });
+  const { rerender } = render(<FocusRouting {...view} />);
+  expect(button('Align paths')).toBeEnabled();
+  expect(button('Match paths')).toBeEnabled();
+  // With one amp silent there is nothing to compare.
+  const { view: alone } = props({ ...built, state: levels(1, 0) });
+  Object.assign(alone.rig, { matching });
+  rerender(<FocusRouting {...alone} />);
+  expect(screen.queryByRole('button', { name: 'Align paths' })).toBeNull();
+});

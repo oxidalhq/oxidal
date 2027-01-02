@@ -82,6 +82,7 @@ import {
   observeNative,
 } from './nativeHistory';
 import { applyTogether } from './pathSides';
+import type { PathNote } from './pathTools';
 import {
   afterStep,
   historyTarget,
@@ -219,6 +220,8 @@ export function useMixedRigSession({
     start?: { tone: number; model: number; label: string };
   } | null>(null);
   const [adding, setAdding] = useState(false);
+  /** Kept here because the block panel is built again when a version loads. */
+  const [pathNote, setPathNote] = useState<PathNote | null>(null);
   /** The rig canvas's open chooser: a gap's Add or split menu, an effect to
    * add or split in at a gap, or the effect replacing a block. */
   const [canvasChoice, setCanvasChoice] = useState<
@@ -2335,6 +2338,8 @@ export function useMixedRigSession({
     matching,
     picker,
     setPicker,
+    pathNote,
+    setPathNote,
     adding,
     setAdding,
     laneSlot,
