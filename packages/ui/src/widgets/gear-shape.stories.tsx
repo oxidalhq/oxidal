@@ -677,3 +677,43 @@ export const BlockStyleMenu: Story = {
     }
   },
 };
+
+const LOGO_GEAR: Gear[] = [
+  ['Sustain', 'iron', 4],
+  ['Motion', 'copper', 4],
+  ['Echo', 'steel', 3],
+  ['Filter', 'brass', 3],
+  ['Bloom', 'aluminium', 4],
+].map(([name, metal, knobs]) => ({
+  kind: 'pedal',
+  name: name as string,
+  metal: metal as Gear['metal'],
+  maker: 'oxidal',
+  knobs: Array.from({ length: knobs as number }, (_, i) => 0.3 + i * 0.15),
+}));
+const LV2_GEAR: Gear[] = [
+  {
+    kind: 'pedal',
+    name: 'Compressor',
+    maker: 'lv2',
+    knobs: [0.3, 0.6, 0.5, 0.4],
+  },
+  { kind: 'pedal', name: 'Drive', maker: 'lv2', knobs: [0.5, 0.6, 0.4] },
+  { kind: 'rack', name: 'Reverb', maker: 'lv2', knobs: [0.5, 0.6, 0.4] },
+];
+/** Oxidal's and LV2's logos are cut into the gear itself, without a plate. */
+export const Logos: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-end gap-5 p-4">
+      {[...LOGO_GEAR, ...LV2_GEAR].flatMap((gear) =>
+        (['own', 'ink'] as const).map((look) => (
+          <GearShape
+            key={gear.name + look}
+            gear={gear}
+            look={look === 'ink' ? 'ink' : MAKER_LOOK[gear.maker!]}
+          />
+        )),
+      )}
+    </div>
+  ),
+};

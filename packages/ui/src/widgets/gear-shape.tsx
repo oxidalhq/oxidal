@@ -186,6 +186,60 @@ function Mark({
   );
 }
 
+/**
+ * Oxidal's or LV2's logo cut straight into the gear, without a plate: a dark
+ * groove with light on its lower edge, so it reads on rust and on bare metal.
+ */
+function Engraving({
+  p,
+  maker,
+  x,
+  y,
+  size,
+}: {
+  p: Paint;
+  maker: Maker;
+  /** The middle of the logo. */
+  x: number;
+  y: number;
+  size: number;
+}) {
+  const cut = (colour: string, down = 0) =>
+    maker === 'lv2' ? (
+      <text
+        x={x}
+        y={y + down}
+        dominantBaseline="central"
+        textAnchor="middle"
+        fontSize={size * 0.72}
+        fontWeight={700}
+        fontFamily="var(--font-mono, monospace)"
+        fill={colour}
+      >
+        LV2
+      </text>
+    ) : (
+      <g
+        transform={`translate(${x} ${y + down})`}
+        fill="none"
+        stroke={colour}
+        strokeWidth={size * 0.15}
+      >
+        <circle r={size * 0.38} />
+        <path
+          d={`M${-size * 0.42} ${size * 0.48}L${size * 0.42} ${-size * 0.48}`}
+        />
+      </g>
+    );
+  if (p.look === 'ink') return cut(p.mark);
+  return (
+    <>
+      {cut('rgb(255 255 255 / 0.45)', 1)}
+      {cut('#1b1815')}
+    </>
+  );
+}
+
 /** Knobs in a row, each turned to its value. */
 function Knobs({
   p,
@@ -661,6 +715,14 @@ function Stomp({
       <Finish p={p} shape={shell} />
       {gear.art ? (
         <Cover p={p} art={gear.art} shape={shell} shade="ends" w={w} h={h} />
+      ) : gear.maker && gear.maker !== 'tone3000' ? (
+        <Engraving
+          p={p}
+          maker={gear.maker}
+          x={w / 2}
+          y={rows > 1 ? 74 : 65}
+          size={42}
+        />
       ) : (
         <Front
           p={p}
@@ -806,7 +868,10 @@ function Rack({
           ))}
         </g>
       ))}
-      {!gear.art && (
+      {!gear.art && gear.maker && gear.maker !== 'tone3000' && (
+        <Engraving p={p} maker={gear.maker} x={58} y={h / 2 - 2} size={22} />
+      )}
+      {!gear.art && gear.maker === 'tone3000' && (
         <Front
           p={p}
           art={gear.art}
