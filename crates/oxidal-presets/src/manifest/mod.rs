@@ -134,6 +134,7 @@ impl Manifest {
                 && key != PROCESSING_EXTENSION
                 && key != NATIVE_SETTINGS_EXTENSION
                 && key != GAIN_EXTENSION
+                && key != PATH_DELAYS_EXTENSION
         }) {
             return Err(Error::Invalid("Unsupported required preset extension"));
         }
@@ -325,6 +326,14 @@ pub struct Node {
         skip_serializing_if = "Option::is_none"
     )]
     pub input_gains: Option<Vec<f64>>,
+    /// Holds each input of a merge back, in milliseconds, so that two amps line
+    /// up. Needs [`PATH_DELAYS_EXTENSION`]. See `docs/interface.md`.
+    #[serde(
+        default,
+        deserialize_with = "optional",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub input_delays: Option<Vec<f64>>,
 }
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -495,3 +504,7 @@ impl Manifest {
 
 /// Required support for explicit mono routing gains, including scene input gates.
 pub const GAIN_EXTENSION: &str = "urn:oxidal:gain:1";
+/// Required support for holding back a path of a split.
+pub const PATH_DELAYS_EXTENSION: &str = "urn:oxidal:path-delays:1";
+/// The longest a path can be held back, in milliseconds.
+pub const MAX_PATH_DELAY_MS: f64 = 10.0;

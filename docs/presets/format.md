@@ -171,6 +171,7 @@ Nodes are `input`, `output`, `tone3000`, `lv2`, `split`, `merge` and `gain`.
 | Fan-out         | Through a `split` node only: one input, two or more outputs at unity.                                                         |
 | Joining         | Through a `merge` node only: two or more inputs, with a gain for each.                                                        |
 | Gains           | Linear, −4 to 4. A negative gain inverts polarity. Nothing is levelled automatically.                                         |
+| Path delay      | A `merge` can hold each input back with `inputDelays`, 0 to 10 ms. Needs the `urn:oxidal:path-delays:1` extension.            |
 | `gain` node     | One input, one output, one gain. Needs the `urn:oxidal:gain:1` extension.                                                     |
 | Completeness    | Every ID is unique, every instance is used once, every input port is connected, every node is on a path from input to output. |
 

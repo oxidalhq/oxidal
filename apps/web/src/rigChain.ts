@@ -88,7 +88,12 @@ export function blockKind(gear: string, name = '', format?: string): BlockKind {
 }
 
 type Graph = {
-  nodes: { id: string; kind: string; inputGains?: number[] | null }[];
+  nodes: {
+    id: string;
+    kind: string;
+    inputGains?: number[] | null;
+    inputDelays?: number[] | null;
+  }[];
   edges?: {
     from: { node: string; port: number };
     to: { node: string; port: number };
@@ -115,6 +120,8 @@ export type IdStep =
       gains: number[];
       /** Right merge gains, only when they differ (a panned path). */
       rightGains?: number[];
+      /** How long each path is held back, in milliseconds, when one is. */
+      delays?: number[];
       branches: IdStep[][];
     };
 
@@ -232,6 +239,7 @@ export function chainRoute(
         const merge = pair(join);
         if (!merge || !joins(join)) return null;
         const gains = nodes.get(join)?.inputGains ?? [];
+        const delays = nodes.get(join)?.inputDelays;
         const rightNode =
           readSceneMixPairs && join === 'scene-return-0'
             ? 'scene-return-1'
@@ -244,6 +252,9 @@ export function chainRoute(
           merge,
           gains: left,
           ...(rightGains.some((g, i) => g !== left[i]) ? { rightGains } : {}),
+          ...(delays?.some((d) => d > 0)
+            ? { delays: ports.map((_, i) => delays[i] ?? 0) }
+            : {}),
           branches: read.map((r) => r!.steps),
         });
         id = next(join);

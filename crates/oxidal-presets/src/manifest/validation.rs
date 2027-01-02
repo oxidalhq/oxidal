@@ -185,6 +185,11 @@ impl Manifest {
                                 && gains
                                     .iter()
                                     .all(|g| g.is_finite() && (-4.0..=4.0).contains(g))
+                        })
+                        && node.input_delays.as_ref().is_none_or(|delays| {
+                            node.kind == NodeKind::Merge
+                                && delays.len() == usize::from(node.audio_inputs)
+                                && delays.iter().all(|d| (0.0..=MAX_PATH_DELAY_MS).contains(d))
                         }),
                     "Invalid host node shape",
                 )?;
@@ -305,6 +310,18 @@ impl Manifest {
                             .get(GAIN_EXTENSION)
                             .is_some_and(|m| m.is_empty()),
                     "Routing gain requires explicit supported extension",
+                )?;
+            }
+            if host.graph.nodes.iter().any(|n| n.input_delays.is_some()) {
+                require(
+                    self.required_extensions
+                        .iter()
+                        .any(|k| k == PATH_DELAYS_EXTENSION)
+                        && self
+                            .extensions
+                            .get(PATH_DELAYS_EXTENSION)
+                            .is_some_and(|m| m.is_empty()),
+                    "Path delays require explicit supported extension",
                 )?;
             }
 

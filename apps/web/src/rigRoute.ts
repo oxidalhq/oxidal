@@ -37,6 +37,8 @@ export type RouteSplit = {
   gains: number[];
   /** Right merge gains, only when a path is panned (7.26). */
   rightGains?: number[];
+  /** How long each path is held back, in milliseconds, when one is. */
+  delays?: number[];
   branches: Step[][];
   /** Steps at the start of every path that stay first there: a scene's tone.
    * Nothing is placed or moved ahead of them. */
@@ -84,6 +86,7 @@ export function readRoute(
             merge: s.merge,
             gains: s.gains,
             ...(s.rightGains ? { rightGains: s.rightGains } : {}),
+            ...(s.delays ? { delays: s.delays } : {}),
             branches: s.branches.map(map),
             ...(s === scenes ? { lead: 1 } : {}),
           },
@@ -157,6 +160,9 @@ function placer(rig: ReturnType<typeof rigBuilder>, taken: Set<string>) {
               ? (step.rightGains?.[i] ?? step.gains[i] ?? 1)
               : (step.gains[i] ?? 1),
           ),
+          ...(step.delays
+            ? { inputDelays: step.branches.map((_, i) => step.delays![i] ?? 0) }
+            : {}),
         });
         ends.forEach((end, index) =>
           rig.host.graph.edges.push({
@@ -196,6 +202,7 @@ function clone(route: Route): Route {
           ...s,
           gains: [...s.gains],
           ...(s.rightGains ? { rightGains: [...s.rightGains] } : {}),
+          ...(s.delays ? { delays: [...s.delays] } : {}),
           branches: s.branches.map(clone),
         }
       : s,
@@ -214,6 +221,8 @@ function settle(s: RouteSplit) {
     s.rightGains.every((g, i) => g === s.gains[i])
   )
     delete s.rightGains;
+  // Only the difference between the paths matters.
+  if (s.delays?.every((d) => d === s.delays![0])) delete s.delays;
 }
 /** Empty branches that were already dry paths before an edit. */
 function dryPaths(route: Route, found = new Set<Step[]>()) {
@@ -229,7 +238,12 @@ function dryPaths(route: Route, found = new Set<Step[]>()) {
 function tidy(route: Route, dry: Set<Step[]>): Route {
   return route.flatMap((s): Step[] => {
     if (!isSplit(s)) return [s];
-    const kept: { branch: Route; gain: number; right: number }[] = [];
+    const kept: {
+      branch: Route;
+      gain: number;
+      right: number;
+      delay: number;
+    }[] = [];
     s.branches.forEach((b, i) => {
       const branch = tidy(b, dry);
       if (branch.length || dry.has(b))
@@ -237,6 +251,7 @@ function tidy(route: Route, dry: Set<Step[]>): Route {
           branch,
           gain: s.gains[i] ?? 1,
           right: s.rightGains?.[i] ?? s.gains[i] ?? 1,
+          delay: s.delays?.[i] ?? 0,
         });
     });
     if (!kept.some((k) => k.branch.length)) return [];
@@ -246,6 +261,7 @@ function tidy(route: Route, dry: Set<Step[]>): Route {
       branches: kept.map((k) => k.branch),
       gains: kept.map((k) => k.gain),
       rightGains: kept.map((k) => k.right),
+      ...(s.delays ? { delays: kept.map((k) => k.delay) } : {}),
     };
     settle(split);
     return [split];
@@ -389,6 +405,7 @@ export function routeCopyBranch(route: Route, id: string): Route {
   const b = at.branch!;
   at.owner.branches.splice(b + 1, 0, copySteps(at.owner.branches[b]!));
   for (const g of sides(at.owner)) g.splice(b + 1, 0, g[b] ?? 1);
+  at.owner.delays?.splice(b + 1, 0, at.owner.delays[b] ?? 0);
   settle(at.owner);
   return next;
 }
@@ -400,6 +417,7 @@ export function routeAddBranch(route: Route, id: string): Route {
   if (!at?.owner) throw new Error('Only a block inside a split has a path.');
   at.owner.branches.push([]);
   for (const g of sides(at.owner)) g.push(1);
+  at.owner.delays?.push(0);
   settle(at.owner);
   return next;
 }
@@ -447,6 +465,7 @@ export function routeSplitAddPath(route: Route, split: string): Route {
   if (!owner) throw new Error('That split is no longer in this preset.');
   owner.branches.push([]);
   for (const g of sides(owner)) g.push(1);
+  owner.delays?.push(0);
   settle(owner);
   return next;
 }
@@ -491,11 +510,13 @@ export function routePath(
   if (action === 'copy') {
     s.branches.splice(path + 1, 0, copySteps(branch));
     for (const g of sides(s)) g.splice(path + 1, 0, g[path] ?? 1);
+    s.delays?.splice(path + 1, 0, s.delays[path] ?? 0);
     settle(s);
     return next;
   }
   s.branches.splice(path, 1);
   for (const g of sides(s)) g.splice(path, 1);
+  s.delays?.splice(path, 1);
   settle(s);
   return tidy(next, dry);
 }

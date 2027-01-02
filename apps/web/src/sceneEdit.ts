@@ -10,6 +10,7 @@ import type {
   SceneNativeControl,
 } from './generated/contract';
 import { controlLabel, scalePointLabel } from './lv2Control';
+import { sealPathDelays } from './pathDelays.ts';
 import { type DraftEffect, rigBuilder } from './rigDraft';
 import { applySceneBypass, type SceneBypass } from './sceneBypass';
 import {
@@ -52,6 +53,7 @@ export function branchEffects(graph: Graph, branch: string): string[] {
 
 /** The preset as a publish request that keeps every TONE3000 resource. */
 function publish(manifest: Manifest, revision: string): RigPublish {
+  sealPathDelays(manifest);
   return {
     manifest_json: JSON.stringify(sealScenes(manifest)),
     resources: Object.fromEntries(
@@ -78,6 +80,54 @@ function clone(
   for (const effect of manifest.oxidal?.lv2 ?? [])
     Object.assign(effect.controls, live[effect.id]);
   return manifest;
+}
+
+/**
+ * Holds the paths of a split back by `delays` milliseconds and turns the
+ * polarity of the flipped ones over. Captures line up in the same way in every
+ * scene, so the whole preset gets the change.
+ * @see docs/interface.md
+ */
+export function alignPaths(
+  document: RigDocument,
+  merges: readonly string[],
+  { delays, flip }: { delays: readonly number[]; flip: readonly boolean[] },
+  live: Record<string, Record<string, number>>,
+  name: string,
+): RigPublish {
+  const manifest = clone(document, live, name);
+  const nodes = merges.map((id) =>
+    manifest.oxidal?.graph.nodes.find((n) => n.id === id),
+  );
+  if (
+    !nodes.length ||
+    nodes.some((n) => n?.kind !== 'merge' || n.audioInputs !== delays.length)
+  )
+    throw new Error('These paths are no longer in this preset.');
+  // `|| 0` keeps a silent path from becoming minus zero.
+  const over = (gain: number, path: number) => (flip[path] ? -gain || 0 : gain);
+  for (const node of nodes) {
+    node!.inputGains = node!.inputGains?.map(over);
+    node!.inputDelays = [...delays];
+  }
+  const scenes = readScenes<ScenesExtension>(manifest);
+  if (scenes?.scenes && flip.some(Boolean)) {
+    const turn = <T extends { gains: Gain[] }>(row: T): T => ({
+      ...row,
+      gains: row.gains.map((gain) =>
+        merges.includes(gain.node)
+          ? { ...gain, value: over(gain.value, gain.port) }
+          : gain,
+      ),
+    });
+    writeScenes(manifest, {
+      ...scenes,
+      scenes: scenes.scenes.map(turn),
+      // What a path plays at when the player turns it on by hand.
+      ...(scenes.branches ? { branches: scenes.branches.map(turn) } : {}),
+    });
+  }
+  return publish(manifest, document.revision);
 }
 
 /** Saving prepares group targets for warm bypass in every scene, preserving each scene's sound. */
@@ -492,6 +542,7 @@ function removeScenePath(
     if (sums.includes(node.id)) {
       node.audioInputs -= 1;
       node.inputGains?.splice(path, 1);
+      node.inputDelays?.splice(path, 1);
     }
   }
   host.lv2 = host.lv2.filter((l) => !instances.has(l.id));

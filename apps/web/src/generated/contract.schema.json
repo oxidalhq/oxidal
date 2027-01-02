@@ -12762,6 +12762,14 @@
         "id": {
           "type": "string"
         },
+        "inputDelays": {
+          "description": "Holds each input of a merge back, in milliseconds, so that two amps line\nup. Needs [`PATH_DELAYS_EXTENSION`]. See `docs/interface.md`.",
+          "type": ["array", "null"],
+          "items": {
+            "type": "number",
+            "format": "double"
+          }
+        },
         "inputGains": {
           "type": ["array", "null"],
           "items": {

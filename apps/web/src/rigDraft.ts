@@ -8,6 +8,7 @@ import type {
   ResourceSource,
   RigPublish,
 } from './generated/contract';
+import { sealPathDelays } from './pathDelays.ts';
 
 /**
  * The most paths one split may have. The engine bounds only the whole rig, at
@@ -317,6 +318,7 @@ export function rigBuilder(
       draft,
       origin: 'mine',
     };
+    sealPathDelays(manifest);
     return { manifest_json: JSON.stringify(manifest), resources: sources };
   }
   const input: Stereo = [

@@ -425,6 +425,7 @@ impl Manifest {
                 instance: None,
                 bypassed: None,
                 input_gains: Some(vec![1.0]),
+                input_delays: None,
             });
         }
         let value = serde_json::to_value(config)

@@ -31,7 +31,7 @@ import {
   type RouteSplit,
   routeSplitAddPath,
 } from './rigRoute';
-import { keepScenes } from './sceneEdit';
+import { alignPaths, keepScenes } from './sceneEdit';
 
 const port = (
   index: number,
@@ -456,4 +456,51 @@ it('pans and inverts one path through build and reopen, and edits keep them (7.2
     invert: false,
   })[0] as RouteSplit;
   expect(centred.rightGains).toBeUndefined();
+});
+
+it('holds a path back, and keeps the delay through route edits', () => {
+  const KEY = 'urn:oxidal:path-delays:1';
+  const plain = doc(
+    buildRoute('p', 'x', routeAddPath([fx('a'), fx('b')], 'b'), 'prof'),
+  );
+  const split = (route: Route) => route.find(isSplit) as RouteSplit;
+  const { merge, split: id } = split(readRoute(plain, plugins, {}));
+  const sides = [`${merge}-left`, `${merge}-right`];
+  const held = doc(
+    alignPaths(
+      plain,
+      sides,
+      { delays: [0.15, 0], flip: [false, true] },
+      {},
+      'x',
+    ),
+  );
+  for (const node of held.manifest.oxidal!.graph.nodes)
+    if (sides.includes(node.id))
+      expect([node.inputGains, node.inputDelays]).toEqual([
+        [1, -1],
+        [0.15, 0],
+      ]);
+  expect(held.manifest.requiredExtensions).toContain(KEY);
+  expect(held.manifest.extensions[KEY]).toEqual({});
+
+  const route = readRoute(held, plugins, {});
+  expect(split(route).delays).toEqual([0.15, 0]);
+  const again = doc(buildRoute('p', 'x', route, 'prof'));
+  expect(again.manifest.requiredExtensions).toContain(KEY);
+  expect(split(readRoute(again, plugins, {})).delays).toEqual([0.15, 0]);
+  expect(split(routeSplitAddPath(route, id)).delays).toEqual([0.15, 0, 0]);
+  expect(split(routePath(route, id, 0, 'copy')).delays).toEqual([
+    0.15, 0.15, 0,
+  ]);
+  const three = routeSplitAddPath(route, id);
+  expect(split(routePath(three, id, 1, 'remove')).delays).toEqual([0.15, 0]);
+
+  // Without a delay the preset is as it was before path delays existed.
+  const cleared = doc(
+    alignPaths(held, sides, { delays: [0, 0], flip: [false, true] }, {}, 'x'),
+  );
+  expect(cleared.manifest.requiredExtensions).not.toContain(KEY);
+  expect(cleared.manifest.extensions).not.toHaveProperty(KEY);
+  expect(cleared.manifest.oxidal).toEqual(plain.manifest.oxidal);
 });

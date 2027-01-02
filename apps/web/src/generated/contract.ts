@@ -5700,6 +5700,11 @@ export interface PortableNode {
   audioOutputs: number;
   bypassed?: boolean | null;
   id: string;
+  /**
+   * Holds each input of a merge back, in milliseconds, so that two amps line
+   * up. Needs [`PATH_DELAYS_EXTENSION`]. See `docs/interface.md`.
+   */
+  inputDelays?: number[] | null;
   inputGains?: number[] | null;
   instance?: string | null;
   kind: PortableNodeKind;

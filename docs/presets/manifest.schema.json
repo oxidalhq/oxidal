@@ -379,6 +379,16 @@
                         },
                         "minItems": 1,
                         "maxItems": 64
+                      },
+                      "inputDelays": {
+                        "type": "array",
+                        "items": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10
+                        },
+                        "minItems": 2,
+                        "maxItems": 64
                       }
                     },
                     "required": [

@@ -51,3 +51,36 @@ fn an_inverted_path_cancels_its_twin_and_unequal_sides_pan_it() {
     let (l, r) = render([1.0, 1.0], [1.0, 0.0]);
     assert!((l - 1.0).abs() < 1e-6 && (r - 0.5).abs() < 1e-6, "{l} {r}");
 }
+
+/// A saved delay holds one path back by whole samples, on both sides, and
+/// leaves the other path where it was.
+#[test]
+fn a_saved_delay_holds_one_path_back() {
+    let inverted = bundle([1.0, -1.0], [1.0, -1.0]);
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(inverted.manifest_bytes()).unwrap();
+    for index in [3, 4] {
+        // 7 samples at 48 kHz.
+        manifest["oxidal"]["graph"]["nodes"][index]["inputDelays"] = json!([7.0 / 48.0, 0.0]);
+    }
+    let parse = |manifest: &serde_json::Value| {
+        Bundle::from_parts(serde_json::to_vec(manifest).unwrap(), BTreeMap::new())
+    };
+    assert!(parse(&manifest).is_err(), "old versions must refuse it");
+    manifest["extensions"]["urn:oxidal:path-delays:1"] = json!({});
+    manifest["requiredExtensions"] = json!(["urn:oxidal:path-delays:1"]);
+    let held = parse(&manifest).unwrap();
+    let mut graph = PreparedPorts::new(&held, BTreeMap::new(), 48000.0, 64, 1 << 20).unwrap();
+    let mut input = [0.0f32; 64];
+    input[0] = 0.5;
+    let (mut l, mut r) = ([0.0f32; 64], [0.0f32; 64]);
+    graph
+        .process(&[&input, &input], &mut [&mut l, &mut r])
+        .unwrap();
+    for side in [l, r] {
+        assert_eq!((side[0], side[7]), (-0.5, 0.5));
+        assert_eq!(side.iter().filter(|x| **x != 0.0).count(), 2);
+    }
+    manifest["oxidal"]["graph"]["nodes"][3]["inputDelays"] = json!([10.5, 0.0]);
+    assert!(parse(&manifest).is_err(), "longer than a path may wait");
+}

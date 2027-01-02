@@ -289,7 +289,10 @@ struct Source {
     port: usize,
     sample: usize,
     node: usize,
+    /// Lines up this path with the slowest one, then holds it back as saved.
     delay: Delay,
+    /// The part of `delay` that only makes up for processing latency.
+    lead: usize,
 }
 /// Wall time in series on the rig thread. A parallel native group is timed
 /// once from dispatch through the join, never summed across its workers.
@@ -790,6 +793,7 @@ impl PreparedPorts {
                 sample: source,
                 node: from,
                 delay: Delay::default(),
+                lead: 0,
             });
             outgoing[from].push(to);
             degree[to] += 1;
@@ -819,12 +823,14 @@ impl PreparedPorts {
             latency[index] = arrival
                 .checked_add(n.latency)
                 .ok_or("Path latency overflow")?;
+            let held = &host.graph.nodes[index].input_delays;
             for source in &mut n.sources {
-                source.delay = Delay::new(
-                    (arrival - latency[source.node]) as usize,
-                    &mut buffer_bytes,
-                    buffer_budget,
-                )?;
+                source.lead = (arrival - latency[source.node]) as usize;
+                let held = held
+                    .as_ref()
+                    .and_then(|delays| delays.get(source.port / frames))
+                    .map_or(0, |ms| (ms * 0.001 * rate).round() as usize);
+                source.delay = Delay::new(source.lead + held, &mut buffer_bytes, buffer_budget)?;
             }
             if n.processor.is_some() {
                 for _ in 0..n.channels {
