@@ -15,6 +15,14 @@ Oxidal’s factory defaults for new captures are **Full A2, 8× oversampling and
 | Oversampling                | TONE3000 engine or the rig’s native controls | Apply the change before measuring.                                                       |
 | Input calibration           | Interface and capture settings               | Keep this fixed while comparing sounds. It changes how hard the guitar drives the model. |
 
+## When a preset is too heavy
+
+If a rig fills the time the device has and audio keeps coming late for about four seconds, Oxidal says **This preset is too heavy. The sound is dropping out.** The same message appears in the Rig and in Gig Mode, and leaves when the sound is steady again.
+
+- **Switch to Lite** sets every adjustable capture of this rig to Lite. It reloads a working copy, so the sound stops briefly. Your saved preset stays as it is, and **Undo** goes back.
+- If the captures are already in Lite, turn off some blocks or use a larger buffer.
+- With Protect on, the message has no button. Oxidal never changes the preset by itself.
+
 ## Try a different setting on one rig
 
 Open **Processing** or **Buffer** on the right of a mixed rig. On smaller screens, open **Tools** and search for **Rig performance**.
