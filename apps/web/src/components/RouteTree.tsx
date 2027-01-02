@@ -24,7 +24,7 @@ import { SilentBranchesToggle } from '@oxidal/design-system/widgets/silent-branc
 
 import { RigTile, SlotTile } from '../ChainView';
 import { levelLabel, panLabel } from '../lib/panLabel';
-import type { IdStep, RigBlockVM } from '../rigChain';
+import { type IdStep, pathOff, type RigBlockVM } from '../rigChain';
 import { pathMix, type RouteAt } from '../rigRoute';
 import { RigCard } from './RigCard';
 
@@ -45,10 +45,16 @@ const LINK = [
 
 /**
  * Where the split and join bars start and end: from the line of the first
- * path to the line of the last, so neither bar runs past them.
+ * path to the line of the last, so neither bar runs past them. `sound` is the
+ * part that carries the scene: from the middle, where the chain arrives, to
+ * the paths that play.
  */
 function useBus(frame: RefObject<HTMLDivElement | null>, key: string) {
-  const [bus, setBus] = useState<{ top: number; height: number } | null>(null);
+  const [bus, setBus] = useState<{
+    top: number;
+    height: number;
+    sound: { top: number; height: number } | null;
+  } | null>(null);
   useLayoutEffect(() => {
     const el = frame.current;
     if (!el) return;
@@ -59,12 +65,25 @@ function useBus(frame: RefObject<HTMLDivElement | null>, key: string) {
       const first = lines[0];
       const last = lines[lines.length - 1];
       if (!first || !last) return setBus(null);
-      const top = first.offsetTop + first.offsetHeight / 2;
-      const bottom = last.offsetTop + last.offsetHeight / 2;
+      const at = (line: HTMLElement) => line.offsetTop + line.offsetHeight / 2;
+      const top = at(first);
+      const height = at(last) - top;
+      const played = [...lines]
+        .filter((line) => !line.parentElement?.hasAttribute('data-resting'))
+        .map(at);
+      const ends = [el.offsetHeight / 2, ...played];
+      const from = Math.min(...ends);
+      const sound = played.length
+        ? { top: from, height: Math.max(...ends) - from }
+        : null;
       setBus((old) =>
-        old && old.top === top && old.height === bottom - top
+        old &&
+        old.top === top &&
+        old.height === height &&
+        old.sound?.top === sound?.top &&
+        old.sound?.height === sound?.height
           ? old
-          : { top, height: bottom - top },
+          : { top, height, sound },
       );
     };
     measure();
@@ -203,6 +222,7 @@ export function RouteTree(props: Props) {
       // graph. Classic scrolls the page and stacks them.
       data-fork={fork || undefined}
       data-flowing={props.flowing || undefined}
+      data-scene-plays={scenePlays(route, props) || undefined}
       role="group"
       aria-label={label}
       data-dragging={drag.active || undefined}
@@ -317,6 +337,33 @@ type Drag = ReturnType<typeof useGapDrag>;
 type Owner = { split: Split; path: number; name: string } | null;
 const soundingAt = (scene: SceneLanes, path: number) =>
   scene.enabled?.[path] ?? scene.sounding === path;
+
+/** No sound gets out of this path now. */
+const isResting = (split: Split, path: number, scene: SceneLanes | null) =>
+  scene ? !soundingAt(scene, path) : pathOff(split, path);
+
+/**
+ * Running down a phone, the split and join bars cross every column. This tells
+ * which part of a silent column's bars still carries sound to a path beyond it.
+ */
+function carries(resting: boolean[], path: number) {
+  const middle = (resting.length - 1) / 2;
+  const left = path <= middle && resting.slice(0, path).includes(false);
+  const right = path >= middle && resting.slice(path + 1).includes(false);
+  if (!resting[path] || (!left && !right)) return undefined;
+  if (path !== middle || (left && right)) return 'all';
+  return left ? 'left' : 'right';
+}
+
+/** The playing scene sends sound through this chain. */
+function scenePlays(steps: IdStep[], props: Props): boolean {
+  return steps.some((step) =>
+    typeof step === 'string'
+      ? props.tiles(step).some((tile) => tile.heard)
+      : step.branches.some((branch) => scenePlays(branch, props)),
+  );
+}
+
 function containsSelected(steps: IdStep[], props: Props): boolean {
   return (
     !!props.selected &&
@@ -395,11 +442,14 @@ function RowSteps(
               : [],
           )
         : [];
+    const resting = step.branches.map((_, path) =>
+      isResting(step, path, scene),
+    );
     out.push(
       <SplitFrame
         key={step.split}
         label={scene ? 'Scene lanes' : `Split · ${step.branches.length} paths`}
-        layout={`${step.branches.length}:${props.silentExpanded}`}
+        layout={`${step.branches.length}:${props.silentExpanded}:${resting.join()}`}
       >
         {step.branches.map((branch, path) => {
           if (
@@ -415,7 +465,7 @@ function RowSteps(
           return (
             <div
               key={`${step.split}-${path}`}
-              className="route-path grid w-full min-w-0 gap-2 py-1 group-data-[orientation=vertical]/route:gap-0.5 group-data-[orientation=vertical]/route:py-0 data-dim:opacity-60"
+              className="route-path grid w-full min-w-0 gap-2 py-1 group-data-[orientation=vertical]/route:gap-0.5 group-data-[orientation=vertical]/route:py-0"
               role="group"
               aria-label={
                 scene
@@ -423,6 +473,8 @@ function RowSteps(
                   : `Path ${path + 1}`
               }
               data-dim={(scene && !sounding) || undefined}
+              data-resting={resting[path] || undefined}
+              data-carries={carries(resting, path)}
             >
               {/* The chain map's path label: a small rounded tag. */}
               <span
@@ -515,14 +567,20 @@ function SplitFrame({
       aria-label={label}
     >
       {bus &&
-        (['left-0', 'right-0'] as const).map((side) => (
-          <span
-            key={side}
-            aria-hidden="true"
-            className={`route-bar pointer-events-none absolute ${side} group-data-[orientation=vertical]/route:hidden`}
-            style={{ top: bus.top, height: bus.height }}
-          />
-        ))}
+        (['left-0', 'right-0'] as const).flatMap((side) =>
+          [bus, bus.sound].map(
+            (part, sound) =>
+              part && (
+                <span
+                  key={`${side}-${sound}`}
+                  aria-hidden="true"
+                  className={`route-bar pointer-events-none absolute ${side} group-data-[orientation=vertical]/route:hidden`}
+                  data-sound={!!sound || undefined}
+                  style={{ top: part.top, height: part.height }}
+                />
+              ),
+          ),
+        )}
       {children}
     </div>
   );
@@ -538,6 +596,7 @@ function Block(props: Props & { drag: Drag; id: string }) {
       className="relative isolate flex shrink-0 items-center group-data-[orientation=vertical]/route:w-full group-data-[orientation=vertical]/route:min-w-0 group-data-[orientation=vertical]/route:flex-col group-data-[orientation=vertical]/route:items-stretch group-data-[orientation=vertical]/route:gap-3 group-data-[orientation=vertical]/route:before:absolute group-data-[orientation=vertical]/route:before:inset-y-0 group-data-[orientation=vertical]/route:before:left-6 group-data-[orientation=vertical]/route:before:-z-1 group-data-[orientation=vertical]/route:before:border-l group-data-[orientation=vertical]/route:before:border-wire data-lifted:relative data-lifted:z-2 data-lifted:opacity-70"
       data-node={id}
       data-flip={id}
+      data-resting={tiles.some((t) => t.heard === false) || undefined}
       data-lifted={drag.moving === id || undefined}
       style={drag.offset(id)}
     >

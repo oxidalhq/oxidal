@@ -491,6 +491,33 @@
   --link-ink: color-mix(in oklab, var(--muted-foreground) 50%, transparent);
   --link-dashes: var(--link-ink) 0 5px, transparent 5px 10px;
 }
+/* As in the map: while a scene plays, the cables that carry its sound take its
+   colour, and the cables of a silent path step back. */
+:root:not([data-display='epaper']) .route-canvas[data-scene-plays] {
+  --link-ink: var(--scene-wire);
+  --link-dashes: var(--link-ink) 0 5px, transparent 5px 10px;
+  /* As thick on the screen when a long rig is zoomed out. */
+  --link-width: clamp(2px, calc(2px / var(--canvas-scale, 1)), 4px);
+}
+/* The bars of a split take the colour only as far as the paths that play. */
+.route-bar[data-sound] {
+  display: none;
+}
+:root:not([data-display='epaper'])
+  .route-canvas[data-orientation='horizontal'][data-scene-plays]
+  .route-bar[data-sound] {
+  display: block;
+}
+.route-path[data-resting] .route-bar[data-sound] {
+  display: none !important;
+}
+:root:not([data-display='epaper'])
+  .route-canvas
+  :is(.route-bar:not([data-sound]), .route-path[data-resting]) {
+  --link-ink: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
+  --link-dashes: var(--link-ink) 0 5px, transparent 5px 10px;
+  --link-width: 1.25px;
+}
 .route-link:has(+ [data-node] [data-selected]),
 [data-node]:has([data-selected]) + .route-link {
   --link-ink: color-mix(in oklab, var(--foreground) 85%, transparent);
@@ -518,7 +545,7 @@
   transform-origin: center top;
 }
 .route-link::before {
-  height: 1.25px;
+  height: var(--link-width, 1.25px);
   background-image: repeating-linear-gradient(90deg, var(--link-dashes));
 }
 .route-arrow,
@@ -530,7 +557,7 @@
     center / contain no-repeat;
 }
 .route-canvas[data-orientation='vertical'] .route-link::before {
-  width: 1.25px;
+  width: var(--link-width, 1.25px);
   height: auto;
   background-image: repeating-linear-gradient(180deg, var(--link-dashes));
 }
@@ -540,7 +567,7 @@
 }
 .route-wire[data-down],
 .route-bar {
-  width: 1.25px;
+  width: var(--link-width, 1.25px);
   background-image: repeating-linear-gradient(180deg, var(--link-dashes));
 }
 
@@ -558,7 +585,7 @@
     stroke-width: var(--ink-line);
     stroke-dasharray: calc(3 * var(--ink-line)) calc(2.5 * var(--ink-line));
   }
-  & path[data-faded]:not([data-drop-preview]) {
+  & path:is([data-faded], [data-resting]):not([data-drop-preview]) {
     stroke-dasharray: var(--ink-line) calc(4 * var(--ink-line));
   }
 }
@@ -568,6 +595,9 @@
   :is(.route-link, .route-wire, .route-arrow) {
   --link-ink: var(--foreground);
   --link-dashes: var(--link-ink) 0 6px, var(--background) 6px 10px;
+}
+[data-display='epaper'] .route-path[data-resting] .route-link {
+  --link-dashes: var(--link-ink) 0 2px, var(--background) 2px 8px;
 }
 [data-display='epaper'] .route-link::before,
 [data-display='epaper'] .route-wire:not([data-down]) {

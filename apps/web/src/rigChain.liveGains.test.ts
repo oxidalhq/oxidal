@@ -4,7 +4,7 @@
 
 import { expect, it } from 'vitest';
 
-import { type IdStep, withLiveGains } from './rigChain';
+import { type IdStep, silentBlocks, withLiveGains } from './rigChain';
 
 const route: IdStep[] = [
   'drive',
@@ -43,4 +43,54 @@ it('draws the path levels now sounding and leaves scene lanes and the saved rout
     branches: [[{ gains: [0.5, 1], rightGains: [0.25, 1] }], []],
   });
   expect(route).toEqual(before);
+});
+
+it('finds the blocks no sound gets out of', () => {
+  const inner = (name: string) => ({
+    split: name,
+    merge: name + '-merge',
+    gains: [1, 0],
+    // The first path plays on the left side only.
+    rightGains: [0, 0],
+    branches: [[name + '-left'], [name + '-off']],
+  });
+  const levels: IdStep[] = [
+    'drive',
+    {
+      split: 'amps',
+      merge: 'amps-merge',
+      gains: [0, 0, 1],
+      rightGains: [0, -1, 1],
+      branches: [['clean', inner('a')], ['flipped'], ['lead', inner('b')]],
+    },
+    'reverb',
+  ];
+  // Everything on an off path, nested blocks too. A path that is flipped or
+  // plays on one side is heard.
+  expect([...silentBlocks(levels)].sort()).toEqual([
+    'a-left',
+    'a-off',
+    'b-off',
+    'clean',
+  ]);
+});
+
+it('follows the playing scene where each path is a scene', () => {
+  const lanes = (enabled: (boolean | undefined)[]) => [
+    ...silentBlocks(
+      [
+        {
+          split: 'scenes',
+          merge: 'scene-merge',
+          // Saved levels do not say which scene plays.
+          gains: [1, 0],
+          branches: [['clean'], ['lead']],
+        },
+      ],
+      { split: 'scenes', enabled },
+    ),
+  ];
+  expect(lanes([false, true])).toEqual(['clean']);
+  // Nothing is called silent before the device has said so.
+  expect(lanes([undefined, undefined])).toEqual([]);
 });

@@ -371,6 +371,41 @@ button:has(
   background: #f2efe9;
 }
 
+/* A block the playing scene is silent on steps back. The one being edited does
+   not. */
+[data-resting]
+  :is(button, [data-slot='chain-block']):not([aria-pressed='true'])
+  [data-slot='gear-shape'] {
+  opacity: 0.32;
+}
+[data-resting]
+  :is(button, [data-slot='chain-block']):not([aria-pressed='true'])
+  .gear-label {
+  color: var(--muted-foreground);
+}
+:is([data-slot='chain-node'], [data-node])[data-resting]
+  :is(button[aria-label], [data-slot='chain-block']):not(
+    [aria-pressed='true'],
+    :has([data-slot='gear'])
+  ) {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-display='epaper']) [data-slot='gear-shape'] {
+    transition: opacity 250ms ease-out;
+  }
+}
+/* The scene's line is as thick on the screen when a long rig is zoomed out. */
+:root:not([data-display='epaper']) path[data-edge-from][data-in-scene],
+:root:not([data-display='epaper'])
+  :is(.rf, .focus-rig)
+  :is(.rf-graph, .focus-stage)
+  path[data-edge-from][data-in-scene] {
+  --at-zoom: max(1, 1 / var(--canvas-scale, 1));
+  stroke-width: min(calc(2px * var(--at-zoom)), 14px);
+  stroke-dasharray: min(calc(5px * var(--at-zoom)), 24px);
+}
+
 /* Gear: the block is the amp, cab or pedal itself, on no card. Its name is
    below it, so the whole name fits and nothing covers the drawing. */
 :is(.rf, .focus-rig)

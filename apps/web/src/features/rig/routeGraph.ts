@@ -10,7 +10,12 @@ import type {
 } from '@oxidal/design-system/lib/chain-graph';
 
 import { levelLabel, panLabel } from '../../lib/panLabel';
-import type { BlockKind, IdStep, RigBlockVM } from '../../rigChain';
+import {
+  type BlockKind,
+  type IdStep,
+  pathOff,
+  type RigBlockVM,
+} from '../../rigChain';
 import { pathMix, type RouteAt } from '../../rigRoute';
 
 /**
@@ -48,7 +53,7 @@ export type RouteGraph = {
   tile: Map<string, RigBlockVM>;
   /** What to say above each parallel path, by lane number. */
   lanes: string[];
-  /** Blocks on a path that is not the one sounding. */
+  /** Blocks, splits and empty paths that no sound passes through now. */
   silent: Set<string>;
   /** Split ids in the order they are drawn, to say "split 2". */
   splits: string[];
@@ -214,6 +219,7 @@ export function routeGraph(
         hidden.has(path) ? 0 : height(b),
       );
       const used = need.reduce((a, b) => a + b, 0);
+      if (!sounding) silent.add(splitNode).add(mergeNode);
       nodes.push({
         id: splitNode,
         kind: 'cap',
@@ -231,7 +237,7 @@ export function routeGraph(
         const mine = lanes.length;
         const isSounding = scene
           ? (scene.enabled?.[path] ?? scene.sounding === path)
-          : true;
+          : !pathOff(step, path);
         lanes.push(
           scene
             ? `${path + 1} ${scene.names[path] ?? ''}${isSounding ? ' · Sounding' : ''}`.trim()
@@ -243,6 +249,7 @@ export function routeGraph(
         const nextSounding = sounding && isSounding;
         if (branch.length === 0) {
           const dry = `${step.split}:dry:${path}`;
+          if (!nextSounding) silent.add(dry);
           nodes.push({
             id: dry,
             kind: 'cap',

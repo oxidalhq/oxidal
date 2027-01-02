@@ -3345,7 +3345,7 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
         kind: 'split',
         split: 'split',
         merge: 'merge',
-        gains: [1, 1],
+        gains: [0, 1],
         branches: [[effect('echo', 'Other Delay')], [bloom, delay]],
       },
     ],
@@ -3403,6 +3403,29 @@ test('Focus moves a scene-mix block by its grip and reports the unsaved routing 
       .filter({ hasText: 'Branch Bloom' });
     await expect(card).toBeVisible();
     await expect(unsaved).toHaveCount(0);
+    // Verse is silent on the first path, so that path steps back.
+    const silent = focus
+      .locator('[data-block]')
+      .filter({ hasText: 'Other Delay' });
+    await expect(silent).toHaveAttribute('data-resting');
+    await expect(card.locator('..')).not.toHaveAttribute('data-resting');
+    await expect(
+      focus.locator('path[data-edge-from][data-in-scene]'),
+    ).not.toHaveCount(0);
+    await expect(
+      focus.locator('path[data-edge-from][data-resting]'),
+    ).toHaveCount(2);
+    // Tree marks the same path.
+    await page.getByRole('button', { name: 'Tree', exact: true }).click();
+    await expect(
+      focus.locator('[data-node][data-resting]').filter({
+        hasText: 'Other Delay',
+      }),
+    ).toBeVisible();
+    await expect(focus.locator('[data-node][data-resting]')).toHaveCount(1);
+    await expect(focus.locator('[data-scene-plays]')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Map', exact: true }).click();
+    await expect(card).toBeVisible();
     await focus.getByRole('button', { name: 'Fit rig', exact: true }).click();
     await card.click({ trial: true });
     const bounds = (await card.boundingBox())!;

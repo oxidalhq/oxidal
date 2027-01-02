@@ -227,6 +227,8 @@ export function ChainCanvas({
   laneLabel,
   tint,
   tintWires = false,
+  wire = tint,
+  silent,
   off,
   movable,
   onKeyMove,
@@ -287,6 +289,13 @@ export function ChainCanvas({
   tint?: (id: string) => string | undefined;
   /** Extend the sounding scene colour to the connected dashed lines. */
   tintWires?: boolean;
+  /** The colour for a block's cables. Without it, the block's own. */
+  wire?: (id: string) => string | undefined;
+  /**
+   * The playing scene sends no sound through this block: it and its cables are
+   * drawn quiet. A bypassed block still passes sound on.
+   */
+  silent?: (id: string) => boolean;
   /** A bypassed block is drawn faded. */
   off?: (id: string) => boolean;
   /** Which blocks can be dragged. */
@@ -1443,12 +1452,14 @@ export function ChainCanvas({
               const { d } = edgeShape(p, q, lay);
               const hi = selected === a || selected === b;
               const faded = dim(p) || dim(q) || !lay.reach.has(a);
+              const stops = silent ?? off;
+              const quiet = !!silent?.(a) || !!silent?.(b);
               const scene =
                 tintWires &&
                 !faded &&
-                !off?.(a) &&
-                !off?.(b) &&
-                (tint?.(a) ?? tint?.(b));
+                !stops?.(a) &&
+                !stops?.(b) &&
+                (wire?.(a) ?? wire?.(b));
               const ink = hi
                 ? 'var(--color-foreground)'
                 : 'var(--color-muted-foreground)';
@@ -1461,21 +1472,31 @@ export function ChainCanvas({
                   data-edge-from={a}
                   data-edge-to={b}
                   data-faded={faded || undefined}
+                  data-resting={quiet || undefined}
                   data-flow={(flowing && !faded) || undefined}
                   data-in-scene={scene ? true : undefined}
                   data-drop-preview={dropTarget || undefined}
                   data-line-new={arrived.lines.has(`${a}>${b}`) || undefined}
                   fill="none"
-                  strokeWidth={dropTarget ? 3 : hi ? 1.75 : 1.25}
+                  strokeWidth={dropTarget ? 3 : scene ? 2 : hi ? 1.75 : 1.25}
                   strokeDasharray="5 5"
                   markerEnd={`url(#chain-${hi ? 'arrowHi' : 'arrow'})`}
                   style={{
                     stroke: dropTarget
                       ? 'var(--color-brand)'
                       : scene
-                        ? `color-mix(in oklab, ${scene} ${hi ? 32 : 56}%, ${ink})`
+                        ? scene
                         : ink,
-                    opacity: dropTarget ? 1 : faded ? 0.2 : hi ? 0.85 : 0.5,
+                    opacity:
+                      dropTarget || scene
+                        ? 1
+                        : faded
+                          ? 0.2
+                          : hi
+                            ? 0.85
+                            : quiet
+                              ? 0.35
+                              : 0.5,
                   }}
                 />
               );
@@ -1683,6 +1704,7 @@ export function ChainCanvas({
                 data-actions={!!actionsOf(n) || undefined}
                 data-block={custom && !round ? n.id : undefined}
                 data-in-scene={mark ? true : undefined}
+                data-resting={silent?.(n.id) || undefined}
                 data-dragging={
                   onPosition && moving?.id === n.id
                     ? moving.reorder

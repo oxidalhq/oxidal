@@ -29,7 +29,7 @@ import { useEpaper } from '../../components/RouteTree.display';
 import { levelLabel } from '../../lib/panLabel';
 import { isOxidalEffect } from '../../lv2Source';
 import { useTempo } from '../../resourceContext';
-import { routeSpot } from '../../rigChain';
+import { routeSpot, silentBlocks } from '../../rigChain';
 import { canRemoveSceneMixBlock, pathMix, type RouteAt } from '../../rigRoute';
 import { blockNamSize } from './blockNamSize';
 import { captureDrive } from './captureDrive';
@@ -329,11 +329,19 @@ function ChainSurface({
   const inStereo = (at: RouteAt) => !!at.split?.endsWith(NATIVE_STEREO);
   // Only Classic phones and the E-paper list need a scrolling tree.
   const drawn = map || (!!control && !epaper && (!!focus || !vertical));
-  const audible = new Set(
-    vm.stageLanes.flatMap((lane) =>
-      lane.blocks.filter((b) => b.on).map((b) => b.id),
-    ),
-  );
+  // Path levels say what is silent. Scenes that open a send into each path are
+  // read from their lanes instead.
+  const quiet = silentBlocks(canvasRoute ?? [], vm.sceneCanvas);
+  const inLanes = (dim: boolean) =>
+    new Set(
+      vm.effectLanes
+        .filter((lane) => !!lane.dim === dim)
+        .flatMap((lane) => lane.blocks.map((b) => b.id)),
+    );
+  const closed = inLanes(true);
+  const opened = inLanes(false);
+  const isQuiet = (node: string, tile: string) =>
+    quiet.has(node) || (closed.has(tile) && !opened.has(tile));
   return (
     <>
       <div
@@ -346,13 +354,14 @@ function ChainSurface({
             : 'relative flex min-h-0 min-w-0 flex-1 flex-col gap-1'
         }
         // The tree keeps clear of the edge lanes, as the map does.
-        style={
-          control && !drawn && focus
+        style={{
+          ...(colour && { ['--scene-wire' as string]: colour }),
+          ...(control && !drawn && focus
             ? { paddingBlock: '6rem' }
             : control && !drawn && insetSide
               ? { paddingLeft: insetSide, paddingRight: insetSide }
-              : undefined
-        }
+              : {}),
+        }}
       >
         <ChainDrawing
           key={focus?.scope}
@@ -503,7 +512,8 @@ function ChainSurface({
                           .join(' · ') || undefined,
                     }
                   : {}),
-                tint: b.on && audible.has(b.id) ? colour : undefined,
+                tint: b.on && !isQuiet(n.id, b.id) ? colour : undefined,
+                heard: isQuiet(n.id, b.id) ? false : colour ? true : undefined,
               };
             });
           }}

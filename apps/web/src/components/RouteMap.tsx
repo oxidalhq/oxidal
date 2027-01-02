@@ -153,6 +153,7 @@ export function RouteMap(
   const canAdd =
     !props.disabled && !!(props.onGap || props.onAdd || props.onAddBefore);
   const canMove = !props.disabled && !!props.onMove;
+  const scenePlays = [...tile.values()].some((t) => t.heard);
   return (
     <div
       role="group"
@@ -354,6 +355,13 @@ export function RouteMap(
           }}
           tint={(id) => tile.get(id)?.tint}
           tintWires={!!f}
+          // IN, OUT and the junctions carry the sound between blocks.
+          wire={(id) =>
+            (tile.get(id)?.heard ?? (!tile.has(id) && scenePlays))
+              ? 'var(--scene-wire)'
+              : undefined
+          }
+          silent={(id) => tile.get(id)?.heard === false || silent.has(id)}
           off={(id) => {
             const t = tile.get(id);
             return (t?.on === false && !t.empty) || silent.has(id);

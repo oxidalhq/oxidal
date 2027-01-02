@@ -493,7 +493,10 @@
   width: 26px;
   height: 26px;
 }
-.rf[data-overview='true'] .rf-path path[stroke-dasharray] {
+:root:not([data-display='epaper'])
+  .rf[data-overview='true']
+  .rf-path
+  path[stroke-dasharray] {
   stroke-width: 2.8;
   stroke-dasharray: 10 10;
 }

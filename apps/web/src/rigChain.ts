@@ -13,6 +13,8 @@ import type { BlockReading } from '@oxidal/design-system/lib/block-readings';
 import type { OxidalEffectId } from '@oxidal/design-system/lib/oxidal-art';
 import type { BlockBrand } from '@oxidal/design-system/widgets/focus-card';
 
+import { SILENT_GAIN } from './lib/panLabel.ts';
+
 /**
  * Engine-neutral chain view model shared by native, hybrid and LV2 rigs.
  * @see docs/interface.md
@@ -51,6 +53,11 @@ export interface RigBlockVM {
   loadReason?: string;
   /** Playing-scene colour, supplied only for blocks in the sounding lane. */
   tint?: string;
+  /**
+   * Whether sound passes through it now, bypassed or not. Set only when a
+   * scene plays or its path is off.
+   */
+  heard?: boolean;
   /** An empty slot: drawn as a + tile where a block can be added. */
   empty?: boolean;
   /**
@@ -133,6 +140,43 @@ export function withLiveGains(
       rightGains: side('right', step.rightGains ?? step.gains),
     };
   });
+}
+
+/** Whether a path of a split is turned off on both sides. */
+export function pathOff(
+  split: { gains: number[]; rightGains?: number[] },
+  path: number,
+) {
+  const left = split.gains[path] ?? 1;
+  const right = split.rightGains?.[path] ?? left;
+  return Math.max(Math.abs(left), Math.abs(right)) <= SILENT_GAIN;
+}
+
+/**
+ * The blocks no sound gets out of: every block on a path that is turned off on
+ * both sides, or that belongs to a scene other than the playing one.
+ */
+export function silentBlocks(
+  route: IdStep[],
+  scenes?: { split: string; enabled?: (boolean | undefined)[] } | null,
+): Set<string> {
+  const all = (steps: IdStep[]): string[] =>
+    steps.flatMap((s) =>
+      typeof s === 'string' ? [s] : s.branches.flatMap(all),
+    );
+  const quiet = new Set<string>();
+  for (const step of route) {
+    if (typeof step === 'string') continue;
+    step.branches.forEach((branch, path) => {
+      const off =
+        step.split === scenes?.split
+          ? scenes.enabled?.[path] === false
+          : pathOff(step, path);
+      for (const id of off ? all(branch) : silentBlocks(branch, scenes))
+        quiet.add(id);
+    });
+  }
+  return quiet;
 }
 
 /**

@@ -288,3 +288,51 @@ it('runs a split side by side on a phone in Focus, and stacks it in Classic', ()
     window.matchMedia = wide;
   }
 });
+
+it('marks the paths a scene leaves silent, and how far the split line plays', () => {
+  const levels = (gains: number[], heard = true) => {
+    const { container, unmount } = render(
+      <RouteTree
+        route={[
+          {
+            split: 'amps',
+            merge: 'amps-merge',
+            gains,
+            branches: gains.map((_, path) => [`amp-${path}`]),
+          },
+        ]}
+        tiles={(id) => {
+          const plays = gains[Number(id.slice(4))] !== 0;
+          return tiles(id).map((tile) => ({
+            ...tile,
+            heard: plays ? heard || undefined : false,
+          }));
+        }}
+        onSelect={() => {}}
+      />,
+    );
+    const paths = [...container.querySelectorAll('.route-path')].map(
+      (path) =>
+        path.getAttribute('data-carries') ??
+        (path.hasAttribute('data-resting') ? 'silent' : 'plays'),
+    );
+    const scene = !!container.querySelector('[data-scene-plays]');
+    const blocks = container.querySelectorAll('[data-node][data-resting]');
+    unmount();
+    return { paths, scene, silent: blocks.length };
+  };
+  // The line from the middle crosses the second path to reach the first.
+  expect(levels([1, 0, 0, 0, 0])).toEqual({
+    paths: ['plays', 'all', 'left', 'silent', 'silent'],
+    scene: true,
+    silent: 4,
+  });
+  expect(levels([1, 0, 1]).paths).toEqual(['plays', 'all', 'plays']);
+  expect(levels([0, 0, 1]).paths).toEqual(['silent', 'right', 'plays']);
+  // Without a scene an off path is still silent, and nothing is coloured.
+  expect(levels([1, 0], false)).toEqual({
+    paths: ['plays', 'silent'],
+    scene: false,
+    silent: 1,
+  });
+});

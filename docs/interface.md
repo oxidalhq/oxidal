@@ -145,6 +145,9 @@ Every block on the Rig uses the same layout, whoever made it.
   they move with the sound. Select a block for
   the values in its panel. A block that is off
   is grey and says Bypass.
+- While a scene plays, the cables that carry its sound take the scene's colour, from
+  IN to OUT. Paths the scene leaves silent are faded. On an e-paper display
+  their cables are dotted instead. Map and Tree show the same.
 - The settings panel has the picture, maker, name, type and licence on the left
   and the knobs on the right. An effect also says what it does: Oxidal's
   own summary for Oxidal effects, or the maker's own words for other plug-ins.

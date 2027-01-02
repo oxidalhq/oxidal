@@ -9,9 +9,12 @@ export function panLabel(pan: number): string {
   return `${amount}% ${pan < 0 ? 'left' : 'right'}`;
 }
 
+/** At or below this gain a path is off and nothing of it is heard. */
+export const SILENT_GAIN = 0.001;
+
 /** A path's level for people, from its gain: "0.0 dB", or Off when silent. */
 export function levelLabel(gain: number): string {
-  if (gain <= 0.001) return 'Off';
+  if (gain <= SILENT_GAIN) return 'Off';
   const db = Math.round(200 * Math.log10(gain)) / 10;
   return `${(db || 0).toFixed(1)} dB`;
 }

@@ -610,6 +610,10 @@ body:has([data-slot='focus-navigation'] .focus-nav-group):has(
     width: 14rem;
     &::before {
       left: 50%;
+      width: var(--link-width, 1.25px);
+      translate: -50%;
+      border-left: 0;
+      background-image: repeating-linear-gradient(180deg, var(--link-dashes));
     }
     & > button {
       align-self: center;
@@ -638,7 +642,7 @@ body:has([data-slot='focus-navigation'] .focus-nav-group):has(
       position: absolute;
       left: calc(var(--fork-gap) / -2);
       right: calc(var(--fork-gap) / -2);
-      height: 1.25px;
+      height: var(--link-width, 1.25px);
       background-image: repeating-linear-gradient(90deg, var(--link-dashes));
     }
     &::before {
@@ -654,6 +658,34 @@ body:has([data-slot='focus-navigation'] .focus-nav-group):has(
     &:not(:has(+ .route-path))::before,
     &:not(:has(+ .route-path))::after {
       right: 50%;
+    }
+  }
+  /* A silent column's bars still carry the scene to a path beyond it. */
+  :root:not([data-display='epaper']) &[data-scene-plays] {
+    & .route-path[data-carries]::before,
+    & .route-path[data-carries]::after {
+      height: clamp(2px, calc(2px / var(--canvas-scale, 1)), 4px);
+      background:
+        repeating-linear-gradient(
+            90deg,
+            var(--scene-wire) 0 5px,
+            transparent 5px 10px
+          )
+          left / 100% 100% no-repeat,
+        repeating-linear-gradient(90deg, var(--link-dashes));
+    }
+    & .route-path[data-carries='left']::before,
+    & .route-path[data-carries='left']::after {
+      background-size:
+        50% 100%,
+        auto;
+    }
+    & .route-path[data-carries='right']::before,
+    & .route-path[data-carries='right']::after {
+      background-position: right, left;
+      background-size:
+        50% 100%,
+        auto;
     }
   }
   & [data-path-label] {
