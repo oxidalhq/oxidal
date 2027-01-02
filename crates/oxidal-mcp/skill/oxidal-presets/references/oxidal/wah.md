@@ -67,7 +67,8 @@ Vocal is narrow at the heel and wide at the toe, as measured wah pedals are. Its
 ## Setting it up
 
 - **Funk strums:** Vocal, Touch, Position 15, Depth 65, Attack 8 ms, Release 140 ms.
-- **Lead notes:** Vocal, Touch, Position 28, Depth 55, Attack 15 ms, Release 250 ms.
+- **Lead notes:** Vocal, Touch, Position 28, Depth 55, Mix 60, Attack 15 ms, Release 250 ms.
+- **A lead sound with wah on it:** copy the lead scene, then change only the wah. Keep Mix near 60, so the lows of the lead sound stay. At Mix 100 only the band is left and a high-gain amp sounds thin.
 - **Slow rocking:** Vocal, Sweep, Position 15, Depth 65, Rate 1.1 Hz, or turn on Sync.
 - **Held in place:** Pedal, or a Depth of 0.
 
@@ -102,7 +103,7 @@ Vocal is narrow at the heel and wide at the toe, as measured wah pedals are. Its
 | Touch hardly opens                  | Drive or compression comes first        | Move Wah earlier, then Sensitivity up |
 | Touch opens too often or stays open | Sensitivity is high, or Release is long | Sensitivity down, then Release down   |
 | It sticks at the toe                | Position plus Depth is over 100         | Position down                         |
-| Thin sound, no lows                 | Only the band is left at Mix 100        | Mix down to about 60 to 80            |
+| Thin sound, no lows                 | Only the band is left at Mix 100        | Mix down to about 50 to 65            |
 | Piercing notes                      | Strong peak high up, pushed into drive  | Position or Range down, then Mix down |
 | Volume drops when Wah comes in      | Classic is quieter than dry             | Voice to Vocal, or Even out           |
 | Sweep is out of time                | Sync is off, or Division is wrong       | Sync on, then Division                |
