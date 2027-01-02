@@ -41,17 +41,18 @@ pub fn measure_edit(
     (request, recall): (Request, crate::protocol::Recall),
 ) -> Result<f32, String> {
     let index = usize::from(request.stream.levels.mono);
-    render(root, request, None, Some(recall), None, None).map(|levels| levels[index])
+    render(root, request, None, Some(recall), None, None, None).map(|levels| levels[index])
 }
 
 /// One render read both ways: `[stereo, mono fold]` in LUFS. The factory level
 /// tool records both, so a sound is right in either output mode.
 #[cfg(feature = "native")]
 pub fn measure_both(root: &std::path::Path, request: Request) -> Result<[f32; 2], String> {
-    render(root, request, None, None, None, None)
+    render(root, request, None, None, None, None, None)
 }
 
 pub mod listen;
+pub mod paths;
 pub mod sound_check;
 pub mod take;
 #[cfg(feature = "native")]
@@ -102,6 +103,7 @@ pub fn compare(
             None,
             edit,
             Some(&mut samples),
+            None,
             None,
         )?;
         // Skip the same settling second as the loudness meter.
@@ -166,9 +168,12 @@ fn comparison_attenuates_louder_side_and_preserves_channels() {
 pub fn measure_tone(root: &std::path::Path, request: Request) -> Result<serde_json::Value, String> {
     request.stream.validate()?;
     let mut profile = tone::Profile::new(request.stream.input.sample_rate);
-    let lufs = render(root, request, Some(&mut profile), None, None, None)?;
+    let lufs = render(root, request, Some(&mut profile), None, None, None, None)?;
     profile.report(lufs)
 }
+
+#[cfg(feature = "native")]
+type Watch<'a> = &'a mut dyn FnMut(&mut crate::ResidentSet);
 
 #[cfg(feature = "native")]
 fn render(
@@ -179,6 +184,8 @@ fn render(
     mut preview: Option<&mut Vec<[f32; 2]>>,
     // Played in place of the reference phrase, then silence.
     guitar: Option<&[[f32; 2]]>,
+    // Sees the rig after every measured block.
+    mut watch: Option<Watch<'_>>,
 ) -> Result<[f32; 2], String> {
     use oxidal_audio::tools::{HostLevels, HostSignal, HostUtility};
     use oxidal_tone3000::Engine;
@@ -367,6 +374,9 @@ fn render(
             }
             std::thread::sleep(pause);
             continue;
+        }
+        if let (Some(watch), Renderer::Mixed(rig)) = (&mut watch, &mut renderer) {
+            watch(rig);
         }
         if let Some(meter) = &mut profile {
             meter.feed(&left, &right);

@@ -1584,6 +1584,27 @@ export async function previewLevel({
     throw new Error('No loudness reading available.');
   return value;
 }
+const pathsValidator = ajv.compile<Contract['path_readings']>({
+  $defs: schema.$defs,
+  ...schema.properties.path_readings,
+});
+/** What each path of a split brings to its merge. It plays in the background
+ * and changes nothing. @see docs/interface.md */
+export async function comparePaths(
+  request: Contract['paths_request'],
+  signal: AbortSignal,
+) {
+  const value: unknown = await presetResponse(
+    await fetch('/api/v1/calibration/paths', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal,
+    }),
+  );
+  if (!pathsValidator(value)) throw new Error('No path reading available.');
+  return value;
+}
 const performanceValidator = ajv.compile<Contract['performance_result']>({
   $defs: schema.$defs,
   ...schema.properties.performance_result,

@@ -1154,6 +1154,20 @@ impl PreparedPorts {
         self.settle_sleep_cold();
         self.verify_warm_scene_health()
     }
+    /// The newest block that each path brings to a merge, before its level, pan
+    /// and saved delay, with the frames it waits for slower paths. Background
+    /// measuring reads this after a block; playing never does.
+    pub(crate) fn arriving(&self, merge: &str) -> Option<Vec<(&[f32], usize)>> {
+        let node = self.nodes.iter().find(|n| n.id == merge)?;
+        let mut paths: Vec<_> = node.sources.iter().collect();
+        paths.sort_by_key(|source| source.port);
+        Some(
+            paths
+                .iter()
+                .map(|s| (&self.samples[s.sample..s.sample + self.frames], s.lead))
+                .collect(),
+        )
+    }
     pub(crate) fn frames(&self) -> usize {
         self.frames
     }

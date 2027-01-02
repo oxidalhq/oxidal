@@ -237,6 +237,8 @@ pub struct Contract {
     pub keep_ready: oxidal_presets::KeepReady,
     pub bank_recall: keep_ready::BankRecall,
     pub performance_screen: calibration::performance::Screen,
+    pub paths_request: calibration::PathsRequest,
+    pub path_readings: Vec<oxidal_engine::measurement::paths::PathReading>,
     pub performance_result: calibration::performance::ResultRows,
     pub startup_state: audio_boot::StartupState,
     pub startup_update: audio_boot::StartupUpdate,
@@ -795,6 +797,7 @@ pub fn router_with_shutdown(config: Config) -> Result<(Router, WorkersStopped), 
         )
         .route("/calibration/preview", post(calibration::preview))
         .route("/calibration/compare", post(calibration::compare))
+        .route("/calibration/paths", post(calibration::paths))
         .route("/listen", post(listen::listen))
         .route("/audition", get(audition::get).post(audition::post))
         .route("/audition/{id}/{label}", get(audition::preview))

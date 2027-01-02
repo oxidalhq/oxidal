@@ -1753,6 +1753,8 @@ export interface Contract {
   occurrence_edit: OccurrenceEdit;
   password_reply: PasswordReply;
   password_request: PasswordRequest;
+  path_readings: PathReading[];
+  paths_request: PathsRequest;
   performance_result: PerformanceResult;
   performance_screen: PerformanceScreen;
   player_order: PlayerOrder;
@@ -4794,6 +4796,43 @@ export interface OccurrenceEdit {
 }
 export interface PasswordReply {
   password: string;
+}
+/**
+ * One path before its level, pan, polarity and saved delay.
+ */
+export interface PathReading {
+  /**
+   * How alike it is to path 1 once both are lined up, from 0 to 1.
+   */
+  alike: number;
+  /**
+   * It moves the other way than path 1.
+   */
+  inverted: boolean;
+  /**
+   * How much later it arrives than path 1, in milliseconds. Below 0 is earlier.
+   */
+  later_ms: number;
+  /**
+   * Loudness in LUFS. None when the path makes no sound.
+   */
+  lufs?: number | null;
+}
+/**
+ * The split whose paths to compare, in the rig that plays.
+ */
+export interface PathsRequest {
+  /**
+   * The merge that joins the left sides of the paths.
+   */
+  left: string;
+  revision: number;
+  /**
+   * The merge that joins the right sides.
+   */
+  right: string;
+  session: string;
+  source_revision: string;
 }
 export interface PerformanceResult {
   candidate: number;

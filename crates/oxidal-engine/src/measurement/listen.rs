@@ -348,6 +348,7 @@ pub fn listen(root: &std::path::Path, request: Listen) -> Result<Heard, String> 
                 None,
                 Some(&mut samples),
                 dry.as_deref(),
+                None,
             )?;
             if dry.is_none() {
                 samples.drain(..(rate as usize).min(samples.len()));

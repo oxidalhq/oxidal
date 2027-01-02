@@ -13,7 +13,10 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use oxidal_engine::measurement::{Request, Target};
+use oxidal_engine::measurement::{
+    Request, Target,
+    paths::{PathReading, Paths},
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -725,7 +728,7 @@ pub(super) async fn compare(
     State(shared): State<Arc<Shared>>,
     Json(cursor): Json<Comparison>,
 ) -> Response {
-    render_cursor(shared, cursor, false).await
+    render_cursor(shared, cursor, Job::Compare).await
 }
 
 /// Inspect a live mixed rig without changing its saved or sounding level.
@@ -734,9 +737,53 @@ pub(super) async fn preview(
     State(shared): State<Arc<Shared>>,
     Json(cursor): Json<Comparison>,
 ) -> Response {
-    render_cursor(shared, cursor, true).await
+    render_cursor(shared, cursor, Job::Loudness).await
 }
-async fn render_cursor(shared: Arc<Shared>, cursor: Comparison, preview: bool) -> Response {
+
+/// The split whose paths to compare, in the rig that plays.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PathsRequest {
+    session: String,
+    revision: u64,
+    source_revision: String,
+    /// The merge that joins the left sides of the paths.
+    left: String,
+    /// The merge that joins the right sides.
+    right: String,
+}
+
+/// Compare the paths of a split where they join. It plays the reference phrase
+/// in the background and changes nothing.
+/// @see docs/interface.md
+pub(super) async fn paths(
+    State(shared): State<Arc<Shared>>,
+    Json(request): Json<PathsRequest>,
+) -> Response {
+    let PathsRequest {
+        session,
+        revision,
+        source_revision,
+        left,
+        right,
+    } = request;
+    let cursor = Comparison {
+        session,
+        revision,
+        source_revision,
+    };
+    render_cursor(shared, cursor, Job::Paths { left, right }).await
+}
+
+enum Job {
+    /// The saved and the edited sound, equally loud.
+    Compare,
+    /// The loudness of the edit.
+    Loudness,
+    /// Each path of one split.
+    Paths { left: String, right: String },
+}
+async fn render_cursor(shared: Arc<Shared>, cursor: Comparison, job: Job) -> Response {
     if let Some(reason) = shared.protect.refuse(false) {
         return crate::protect::locked(reason).into_response();
     }
@@ -777,7 +824,22 @@ async fn render_cursor(shared: Arc<Shared>, cursor: Comparison, preview: bool) -
         peak_db: INPUT_LEVEL_PEAK_DB,
         seconds: MEASURE_SECONDS,
     };
-    let Ok(bytes) = serde_json::to_vec(&(request, control.recall())) else {
+    let mode = match job {
+        Job::Compare => "--compare-rig",
+        Job::Loudness => "--measure-edit",
+        Job::Paths { .. } => "--measure-paths",
+    };
+    let recall = control.recall();
+    let bytes = match job {
+        Job::Paths { left, right } => serde_json::to_vec(&Paths {
+            request,
+            recall,
+            left,
+            right,
+        }),
+        _ => serde_json::to_vec(&(request, recall)),
+    };
+    let Ok(bytes) = bytes else {
         return failure(StatusCode::INTERNAL_SERVER_ERROR, "Cannot read the edit");
     };
     let _library = shared.library_access.read().await;
@@ -786,15 +848,11 @@ async fn render_cursor(shared: Arc<Shared>, cursor: Comparison, preview: bool) -
         &shared.config.preset_dir,
         bytes,
         &AtomicBool::new(false),
-        if preview {
-            "--measure-edit"
-        } else {
-            "--compare-rig"
-        },
+        mode,
     )
     .await
     {
-        Ok(data) if preview => {
+        Ok(data) if mode != "--compare-rig" => {
             let latest = shared.rig_playback.snapshot();
             if latest.control.as_ref().is_none_or(|c| {
                 c.session != cursor.session
@@ -805,6 +863,15 @@ async fn render_cursor(shared: Arc<Shared>, cursor: Comparison, preview: bool) -
                     StatusCode::CONFLICT,
                     "The rig changed during measurement. Try again.",
                 );
+            }
+            if mode == "--measure-paths" {
+                return match serde_json::from_slice::<Result<Vec<PathReading>, String>>(&data) {
+                    Ok(Ok(paths)) => Json(paths).into_response(),
+                    _ => failure(
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        "Could not compare these paths. Check for silent paths or missing models.",
+                    ),
+                };
             }
             match serde_json::from_slice::<Result<f32, String>>(&data) {
                 Ok(Ok(lufs)) if lufs.is_finite() && lufs > -70. => Json(lufs).into_response(),
@@ -841,6 +908,7 @@ pub(super) async fn run_worker(
     let limit = match mode {
         "--compare-rig" => 8 * 1024 * 1024,
         "--measure-performance" => 1024 * 1024,
+        "--measure-paths" => 16 * 1024,
         // 23 seconds of stereo float32 at 192 kHz.
         "--listen" => 36 * 1024 * 1024,
         _ => 2048,

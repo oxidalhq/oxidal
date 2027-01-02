@@ -229,6 +229,12 @@ The response disables caching and uses this format.
 
 </details>
 
+## Compare the paths of a split
+
+**Align paths** and **Match paths** in the Rig send the session, both revisions and the two merges of a split to `POST /api/v1/calibration/paths`. A separate worker plays the reference phrase through the current controls and reads each path before its level, pan, polarity and saved delay. **Protect** refuses the request, and so does a rig that changed in the meantime.
+
+The answer has one row for each path: loudness in LUFS, how many milliseconds later it arrives than path 1 (up to 2), whether it is upside down and how alike the two are, from 0 to 1. Nothing is stored or applied.
+
 ## Even out
 
 **Rig level** compares the reference phrase to the target. The reading includes any correction and excludes manual boosts. Taking a reading alone never changes gain.

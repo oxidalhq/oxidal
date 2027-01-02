@@ -283,6 +283,15 @@
     "password_request": {
       "$ref": "#/$defs/PasswordRequest"
     },
+    "path_readings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PathReading"
+      }
+    },
+    "paths_request": {
+      "$ref": "#/$defs/PathsRequest"
+    },
     "performance_result": {
       "$ref": "#/$defs/PerformanceResult"
     },
@@ -628,6 +637,8 @@
     "keep_ready",
     "bank_recall",
     "performance_screen",
+    "paths_request",
+    "path_readings",
     "performance_result",
     "startup_state",
     "startup_update",
@@ -11468,6 +11479,60 @@
           "required": ["type"]
         }
       ]
+    },
+    "PathReading": {
+      "description": "One path before its level, pan, polarity and saved delay.",
+      "type": "object",
+      "properties": {
+        "alike": {
+          "description": "How alike it is to path 1 once both are lined up, from 0 to 1.",
+          "type": "number",
+          "format": "double"
+        },
+        "inverted": {
+          "description": "It moves the other way than path 1.",
+          "type": "boolean"
+        },
+        "later_ms": {
+          "description": "How much later it arrives than path 1, in milliseconds. Below 0 is earlier.",
+          "type": "number",
+          "format": "double"
+        },
+        "lufs": {
+          "description": "Loudness in LUFS. None when the path makes no sound.",
+          "type": ["number", "null"],
+          "format": "float"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["later_ms", "inverted", "alike"]
+    },
+    "PathsRequest": {
+      "description": "The split whose paths to compare, in the rig that plays.",
+      "type": "object",
+      "properties": {
+        "left": {
+          "description": "The merge that joins the left sides of the paths.",
+          "type": "string"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "right": {
+          "description": "The merge that joins the right sides.",
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "source_revision": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": ["session", "revision", "source_revision", "left", "right"]
     },
     "Peaks": {
       "description": "How loud one stretch of the song is, in equal steps from 0 to 255.",
