@@ -12,6 +12,7 @@ import {
 import {
   blends,
   BLOOM,
+  BLUES_METAL,
   earlyRoom,
   ECHO,
   echo,
@@ -66,7 +67,9 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
     performance:
       'Start on Glass Clean with the neck or middle pickup. It blends a chorused combo with a filtered copy of your guitar for a crisp attack. Push favours the stack. Brutal drives both amps hard with almost no room. Try the bridge pickup for palm mutes. Wah Lead adds Sustain, a wah that opens as you pick and echoes. Move Wah Position to start the sweep lower or higher. Pitch drops all four scenes one semitone. Set it to zero if already tuned down.',
     before: [
+      keyed('gate', fx('Oxidal Gate (Stereo)', BLUES_METAL.gate)),
       pitchFx(-1),
+      wah(20, 50, 75, 0, wahLead(70, { sensitivity: 65 })),
       keyed(
         'sustain',
         fx('Oxidal Sustain (Stereo)', {
@@ -80,7 +83,6 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
         'input',
         fx('Oxidal Filter (Stereo)', { low_cut: 48, low_slope: 1, level: 0 }),
       ),
-      wah(35, 45, 75, 0, wahLead(45)),
     ],
     // Sends drive the captures. Balance the stack against the
     // head and cabinet after amplification, before their shared tails.
@@ -102,7 +104,7 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
           'stack',
           fx('Oxidal Filter (Stereo)', {
             high_cut: 8500,
-            high_slope: 0,
+            high_slope: 1,
             level: -10,
           }),
         ),
@@ -113,13 +115,20 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
         nam('ir-mesa-os'),
         keyed(
           'tight',
-          fx('Oxidal Filter (Stereo)', { low_cut: 72, low_slope: 1, level: 7 }),
+          fx('Oxidal Filter (Stereo)', {
+            low_cut: 72,
+            low_slope: 1,
+            high_cut: 20000,
+            high_slope: 1,
+            level: 7,
+          }),
         ),
       ),
     ],
     after: [
       echo(ECHO.heads, 380, 18, 0, { age: 8, mod: 5, width: 75 }),
       verb(BLOOM.room, 1.4, 6),
+      keyed('eq', fx('Oxidal EQ (Stereo)', BLUES_METAL.clean)),
     ],
     scenes: blends(
       [
@@ -136,9 +145,11 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
         [0, 0, 0.56, 0.36],
         1,
         {
-          input: { low_cut: 65 },
-          stack: { level: -8 },
-          tight: { level: 3 },
+          gate: { depth: 60 },
+          input: { low_cut: 65, level: 12 },
+          stack: { level: -8, high_cut: 5000 },
+          tight: { level: 3, high_cut: 5000 },
+          eq: BLUES_METAL.rhythm,
         },
       ],
       [
@@ -146,10 +157,12 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
         [0, 0, 1, 1],
         0.9,
         {
-          input: { low_cut: 100, level: 4 },
-          stack: { level: -11 },
-          tight: { level: 8 },
+          gate: { depth: 60 },
+          input: { low_cut: 100, level: 12 },
+          stack: { level: -11, high_cut: 7000 },
+          tight: { level: 8, high_cut: 7000 },
           verb: { mix: 2 },
+          eq: { ...BLUES_METAL.lead, level: 1.3 },
         },
       ],
       [
@@ -157,10 +170,14 @@ export const refreshCrunchRecipes: FactoryRecipe[] = [
         [0, 0, 1, 0.85],
         1,
         {
-          input: { low_cut: 78, level: 2 },
+          gate: { depth: 40 },
+          input: { low_cut: 78, level: 12 },
           sustain: { on: 1 },
-          wah: { mix: 85 },
+          wah: { mix: 50 },
+          stack: { high_cut: 7000 },
+          tight: { high_cut: 7000 },
           echo: { mix: 18 },
+          eq: BLUES_METAL.wah,
         },
       ],
     ),

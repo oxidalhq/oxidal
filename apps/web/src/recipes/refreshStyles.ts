@@ -12,6 +12,7 @@ import {
 import {
   blends,
   BLOOM,
+  BLUES_METAL,
   ECHO,
   echo,
   fuzz,
@@ -238,7 +239,12 @@ export const styleRecipes: FactoryRecipe[] = [
       'High-gain blues with a half-step drop, wide bends and a focused four-by-twelve for heavy rhythm.',
     performance:
       'Pitch drops standard tuning one semitone in every scene. Thick starts on the hot stack. Roll the guitar volume back to clean it up. Blues switches to the warmer combo. Brutal tightens palm mutes. Lead mixes in a wah before the stack that opens as you pick. Hold a bend while it closes and let the 315 ms echo answer.',
-    before: [pitchFx(-1), wah(38, 42, 75, 0, wahLead(40))],
+    before: [
+      keyed('gate', fx('Oxidal Gate (Stereo)', BLUES_METAL.gate)),
+      pitchFx(-1),
+      wah(20, 50, 75, 0, wahLead(70, { sensitivity: 65 })),
+      keyed('input', fx('Oxidal Filter (Stereo)', { level: 0 })),
+    ],
     voices: [
       voice('Stack', nam('mzero-high')),
       voice('Blues', nam('bluesbreaker-crunch')),
@@ -249,10 +255,31 @@ export const styleRecipes: FactoryRecipe[] = [
         nam('ir-marshall-v30'),
       ),
     ],
-    after: [echo(ECHO.digital, 315, 21, 0), verb(BLOOM.room, 0.85, 5)],
+    after: [
+      echo(ECHO.digital, 315, 21, 0),
+      verb(BLOOM.room, 0.85, 5),
+      keyed('eq', fx('Oxidal EQ (Stereo)', BLUES_METAL.flat)),
+    ],
     // Provisional output gains keep the hotter full rigs below unity.
     scenes: blends(
-      ['Thick', [1, 0, 0], 0.45],
+      [
+        'Thick',
+        [1, 0, 0],
+        0.45,
+        {
+          gate: { depth: 60 },
+          input: { level: 8 },
+          eq: {
+            low: 3,
+            low_freq: 160,
+            low_mid: -4,
+            low_mid_freq: 380,
+            high_mid: 1,
+            high_mid_freq: 1500,
+            high: -2,
+          },
+        },
+      ],
       ['Blues', [0, 0.7, 0], 0.47, { verb: { mix: 12 } }],
       ['Brutal', [0, 0, 1], 1.58, { verb: { mix: 0 } }],
       [
@@ -260,7 +287,18 @@ export const styleRecipes: FactoryRecipe[] = [
         [1, 0, 0],
         0.42,
         {
-          wah: { mix: 58 },
+          gate: { depth: 40 },
+          input: { level: 10 },
+          wah: { mix: 50 },
+          eq: {
+            low: 1.5,
+            low_freq: 160,
+            low_mid: -3.5,
+            low_mid_freq: 290,
+            high_mid: 3,
+            high_mid_freq: 1800,
+            high: -1,
+          },
           echo: { mix: 18 },
           verb: { mix: 8 },
         },

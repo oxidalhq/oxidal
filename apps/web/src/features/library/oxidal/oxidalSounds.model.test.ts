@@ -82,13 +82,15 @@ it('filters the four-scene collection by style and keeps the artist out of the t
     (item) => item.name === 'Blue Hammer · Half Step',
   )!;
   expect(hammer.recipe?.before).toMatchObject([
+    { plugin: 'Oxidal Gate (Stereo)', controls: { depth: 0 } },
     { plugin: 'Oxidal Pitch (Stereo)', controls: { semitones: -1, mix: 1 } },
     { plugin: 'Oxidal Wah (Stereo)', controls: { mix: 0 } },
+    { plugin: 'Oxidal Filter (Stereo)', controls: { level: 0 } },
   ]);
   expect(hammer.recipe?.scenes.slice(0, 3).every((s) => !s.controls?.wah)).toBe(
     true,
   );
-  expect(hammer.recipe?.scenes[3]?.controls?.wah).toEqual({ mix: 58 });
+  expect(hammer.recipe?.scenes[3]?.controls?.wah).toEqual({ mix: 50 });
   expect(hammer.sceneNames).toEqual(['Thick', 'Blues', 'Brutal', 'Lead']);
   expect(hammer.recipe?.scenes.map((scene) => scene.mix)).toEqual([
     [1, 0, 0],

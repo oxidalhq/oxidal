@@ -29,16 +29,16 @@ Use four scenes by default for new rigs. The first should demonstrate the defini
 - **Amazon Groove** responds to picking strength.
 - **Low Pocket** shifts the guitar down five semitones in Baritone. Start in standard tuning.
 
-**Beefy Blues Stack · Brutal** opens on A, Glass Clean. All four scenes drop one semitone. Glass Clean keeps the pick attack outside Motion's chorus. It gives a piezo-like edge from a single guitar input. Push, Brutal and Wah Lead feed the full stack and a second head with its own cabinet. Adjust the two Filter levels after the amps to change their balance. Wah Lead sustains a bend until you mute or change notes. The wah opens as you pick and closes again. Run Even out before comparing these new versions with older saves.
+**Beefy Blues Stack · Brutal** opens on A, Glass Clean. All four scenes drop one semitone. Glass Clean keeps the pick attack outside Motion's chorus. It gives a piezo-like edge from a single guitar input. Push, Brutal and Wah Lead feed the full stack and a second head with its own cabinet. Adjust the two Filter levels after the amps to change their balance. Wah Lead sustains a bend until you mute or change notes. The wah opens as you pick and closes again, at half its strength, so the lows of the lead sound stay. In the heavy scenes an EQ after the amps lifts the lows and the bite around 1.5 kHz and lowers the mud around 300 Hz. A gate ahead of the amps keeps the pauses quiet. Run Even out before comparing these new versions with older saves.
 
-**Blue Hammer · Half Step** drops the pitch one semitone before the amps. Only the metal head uses a separate cabinet impulse. The other two paths use complete captures.
+**Blue Hammer · Half Step** drops the pitch one semitone before the amps. Thick and Lead use the same gate and EQ idea as Beefy Blues Stack; Blues and Brutal keep the plain sound of their amps. Only the metal head uses a separate cabinet impulse. The other two paths use complete captures.
 
 | Scene  | Try this                                             |
 | ------ | ---------------------------------------------------- |
 | Thick  | Roll down the guitar volume.                         |
 | Blues  | Play double-stops.                                   |
 | Brutal | Mute the low strings.                                |
-| Lead   | Let a full-step bend ring through the 58% wah blend. |
+| Lead   | Let a full-step bend ring through the 50% wah blend. |
 
 ```mermaid
 flowchart LR

@@ -198,7 +198,7 @@ describe('refreshed collection', () => {
 
 it('layers the clean pick attack separately and drives both amps on every other Beefy Blues scene', () => {
   const rig = allFactoryRecipes.find((r) => r.id === 'CR-02')!;
-  expect(rig.before[0]).toMatchObject({
+  expect(rig.before[1]).toMatchObject({
     plugin: 'Oxidal Pitch (Stereo)',
     controls: { semitones: -1, mix: 1 },
   });
@@ -222,10 +222,10 @@ it('layers the clean pick attack separately and drives both amps on every other 
   );
   const manifest = JSON.parse(manifest_json);
   expect(manifest.extensions['urn:oxidal:authoring'].factory_loudness).toEqual({
-    'scene-1': [-24.96, -25.48],
-    'scene-2': [-25.2, -25.21],
-    'scene-3': [-24.93, -24.93],
-    'scene-4': [-25.07, -25.23],
+    'scene-1': [-25.15, -25.74],
+    'scene-2': [-24.91, -24.92],
+    'scene-3': [-24.75, -24.75],
+    'scene-4': [-25.02, -25.18],
   });
   expect(manifest.tone3000.instances).toHaveLength(4);
   const { initial_scene, scenes } = readScenes<{
@@ -277,10 +277,19 @@ it('layers the clean pick attack separately and drives both amps on every other 
         s.controls.find((c) => c.node === id && c.symbol === symbol)?.value,
     );
   };
-  expect(values('wah')).toEqual([0, 0, 0, 85]);
+  // Half the wah, so the lows of the lead sound stay.
+  expect(values('wah')).toEqual([0, 0, 0, 50]);
+  expect(values('gate', 'depth')).toEqual([0, 60, 60, 40]);
   expect(values('echo')).toEqual([14, 0, 0, 18]);
   expect(values('sustain', 'on')).toEqual([0, 0, 0, 1]);
-  expect(rig.before[1]).toMatchObject({
+  expect(rig.before.map((e) => 'key' in e && e.key)).toEqual([
+    'gate',
+    false,
+    'wah',
+    'sustain',
+    'input',
+  ]);
+  expect(rig.before[3]).toMatchObject({
     key: 'sustain',
     controls: { sensitivity: 80, drive: 42, on: 0 },
   });
