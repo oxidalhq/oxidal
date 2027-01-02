@@ -555,11 +555,18 @@ impl Reader<'_> {
                             inner.insert(0, drive);
                         }
                         let gains = self.both_sides(through);
-                        let values = self.in_scenes(&gains);
-                        if values.iter().flatten().any(|v| *v < 0.0) {
-                            // A flipped polarity has no place in a recipe.
-                            return None;
+                        let mut values = self.in_scenes(&gains);
+                        let flip = values.iter().flatten().any(|v| *v < 0.0);
+                        if flip {
+                            if values.iter().flatten().any(|v| *v > 0.0) {
+                                // A recipe flips a path in every scene or in none.
+                                return None;
+                            }
+                            for value in values.iter_mut().flatten() {
+                                *value = value.abs();
+                            }
                         }
+                        let way = if flip { -1.0 } else { 1.0 };
                         // A path that the first scene leaves out says nothing
                         // about its place, so a scene that plays it does.
                         let [left, right] = *values
@@ -585,6 +592,15 @@ impl Reader<'_> {
                         if place != 0.0 {
                             made["pan"] = json!(place);
                         }
+                        if flip {
+                            made["flip"] = json!(true);
+                        }
+                        let delay = self.node(&read.end)["inputDelays"][read.port as usize]
+                            .as_f64()
+                            .unwrap_or(0.0);
+                        if delay > 0.0 {
+                            made["delay_ms"] = json!(delay);
+                        }
                         if made.as_object().is_some_and(|m| m.len() == 1) {
                             made = made["blocks"].take();
                         }
@@ -594,7 +610,7 @@ impl Reader<'_> {
                             lane: name,
                             gains,
                             gate: gated.then_some(feed),
-                            sides: sides_of(place),
+                            sides: sides_of(place).map(|side| side * way),
                             boost,
                             control: false,
                         });
@@ -827,7 +843,7 @@ impl Reader<'_> {
                         continue;
                     }
                     let most = if back.control { LEVEL_MOST } else { PATH_MOST };
-                    let level = exact((left.max(right) / back.boost).min(most));
+                    let level = exact((left.abs().max(right.abs()) / back.boost).min(most));
                     let kept = back.sides.map(|side| side * level * back.boost);
                     if !silent && (kept[0] - left).abs().max((kept[1] - right).abs()) > 1e-3 {
                         inexact.push(format!(
@@ -1140,6 +1156,31 @@ mod tests {
         let moved = open(&saved, &shelf(&captures, &new)).unwrap().0;
         assert_eq!(moved["why"], Value::Null);
         assert_eq!(moved["after"][0]["set"], json!({"mix": 75}));
+    }
+    #[test]
+    fn a_flipped_path_and_a_held_one_survive_an_edit() {
+        let recipe = json!({"name": "A", "paths": {
+                "one": {"blocks": [{"gear": "1:1"}], "delay_ms": 0.1458},
+                "two": {"blocks": [{"gear": "1:1"}], "flip": true, "pan": 0.5}},
+            "scenes": [{"name": "One", "mix": {"one": 1}}, {"name": "Both", "mix": {"one": 0.7, "two": 0.8}}]});
+        for forget in [false, true] {
+            let (a, b) = round_trip(&recipe, forget);
+            for made in [&a, &b] {
+                let held = list(&made["oxidal"]["graph"], "nodes")
+                    .iter()
+                    .filter(|n| n["inputDelays"].is_array())
+                    .map(|n| n["inputDelays"].clone())
+                    .collect::<Vec<_>>();
+                assert_eq!(held, [json!([0.1458, 0.0]), json!([0.1458, 0.0])]);
+                let both = &list(scenes(made), "scenes")[1];
+                let side = |n| gain_in(both, n, 1).unwrap();
+                assert!((side("scene-return-0") + 0.4).abs() < 1e-9);
+                assert!((side("scene-return-1") + 0.8).abs() < 1e-9);
+                assert!(
+                    list(made, "requiredExtensions").contains(&json!("urn:oxidal:path-delays:1"))
+                );
+            }
+        }
     }
     #[test]
     fn a_path_keeps_its_place_when_the_first_scene_leaves_it_out() {

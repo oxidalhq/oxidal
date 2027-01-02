@@ -96,6 +96,20 @@ A small speaker has no lows and no highs. Filter with `low_cut` 400 to 600 and `
 
 Scenes can then `blend` `amps`, for example the left one alone in the verse.
 
+## Two amps that get thin together
+
+Two captures of similar gear can be mirror images. Then they cancel, and both together sound thinner or quieter than one alone. This matters most when both sit in the middle.
+
+1. Use `listen` on a scene with each amp alone and on one with both. Both together should be louder than either.
+2. If both together are quieter, give one path `"flip": true` and listen again.
+3. In the Rig, **Align paths** finds the flip and the small delay by itself. It writes the delay as `delay_ms` on the path that arrives first.
+
+```json
+"paths": {
+  "jangle": { "blocks": [{ "gear": "FIRST AMP-CAB" }], "delay_ms": 0.15 },
+  "body": { "blocks": [{ "gear": "SECOND AMP-CAB" }], "flip": true } }
+```
+
 ## Wet, dry, wet
 
 The dry amp stays in the middle and clear. Effects play beside it.

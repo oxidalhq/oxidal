@@ -30,7 +30,7 @@ const BLOCK: &[&str] = &[
     "off",
     "parallel",
 ];
-const LANE: &[&str] = &["blocks", "level", "pan"];
+const LANE: &[&str] = &["blocks", "level", "pan", "flip", "delay_ms"];
 
 /// How many letters differ.
 fn distance(a: &str, b: &str) -> usize {

@@ -70,10 +70,13 @@ struct Section {
 struct Lane {
     name: String,
     level: f64,
-    /// How much of the level reaches the left and right.
+    /// How much of the level reaches the left and right. Below 0 is upside down.
     sides: [f64; 2],
     most: f64,
 }
+/// The longest a path can be held back, as the preset format allows.
+const DELAY_MOST: f64 = 10.0;
+const PATH_DELAYS: &str = "urn:oxidal:path-delays:1";
 /// The highest level of a path, and of a level control. Oxidal plays no level
 /// above 4, which is 12 dB.
 pub const PATH_MOST: f64 = 1.5;
@@ -471,7 +474,7 @@ impl Rig<'_> {
         } else {
             PATH_MOST
         };
-        if let Some((name, ..)) = lanes.iter().find(|(_, _, level, _)| *level > most) {
+        if let Some((name, ..)) = lanes.iter().find(|(_, _, level, ..)| *level > most) {
             return Err(format!("Path {name}: level must be 0 to {most}"));
         }
         self.sections.push(Section {
@@ -479,7 +482,7 @@ impl Rig<'_> {
             node: node.into(),
             lanes: lanes
                 .iter()
-                .map(|(name, _, level, sides)| Lane {
+                .map(|(name, _, level, sides, _)| Lane {
                     name: name.clone(),
                     level: *level,
                     sides: *sides,
@@ -495,7 +498,7 @@ impl Rig<'_> {
             }
         }
         let mut ends = Vec::new();
-        for (at, (_, blocks, _, _)) in lanes.iter().enumerate() {
+        for (at, (_, blocks, ..)) in lanes.iter().enumerate() {
             let feed = if single {
                 from.clone()
             } else {
@@ -508,7 +511,7 @@ impl Rig<'_> {
             let id = format!("{node}-return-{side}");
             let gains = lanes
                 .iter()
-                .map(|(_, _, level, sides)| level * sides[side])
+                .map(|(_, _, level, sides, _)| level * sides[side])
                 .collect();
             self.node(
                 &id,
@@ -517,6 +520,11 @@ impl Rig<'_> {
                 1,
                 Some(gains),
             );
+            let delays: Vec<f64> = lanes.iter().map(|lane| lane.4).collect();
+            if delays.iter().any(|delay| *delay > 0.0) {
+                let node = self.nodes.last_mut().expect("just added");
+                node["inputDelays"] = json!(delays);
+            }
             for (at, end) in ends.iter().enumerate() {
                 self.link(&end[side], &id, at as u64);
             }
@@ -531,8 +539,9 @@ impl Rig<'_> {
     }
 }
 
-type LaneParts<'v> = (String, &'v [Value], f64, [f64; 2]);
+type LaneParts<'v> = (String, &'v [Value], f64, [f64; 2], f64);
 /// A lane is a list of blocks, or `{"blocks": [...], "level": 1, "pan": 0}`.
+/// `flip` turns its polarity over and `delay_ms` holds it back.
 fn lanes_of(lanes: &Value) -> Result<Vec<LaneParts<'_>>, String> {
     let lanes = lanes
         .as_object()
@@ -562,11 +571,25 @@ fn lanes_of(lanes: &Value) -> Result<Vec<LaneParts<'_>>, String> {
             };
             let level = number("level", 1.0, 0.0, most)?;
             let pan = number("pan", 0.0, -1.0, 1.0)?;
+            let flip = match lane.get("flip") {
+                None => false,
+                Some(flip) => flip
+                    .as_bool()
+                    .ok_or_else(|| format!("Path {name}: flip must be true or false"))?,
+            };
+            let delay = number("delay_ms", 0.0, 0.0, DELAY_MOST)?;
+            if single && (flip || delay > 0.0) {
+                return Err(format!(
+                    "Path {name}: flip and delay_ms need a second path beside it"
+                ));
+            }
+            let way = if flip { -1.0 } else { 1.0 };
             Ok((
                 name.clone(),
                 blocks.as_slice(),
                 level,
-                [(1.0 - pan).min(1.0), (1.0 + pan).min(1.0)],
+                [(1.0 - pan).min(1.0) * way, (1.0 + pan).min(1.0) * way],
+                delay,
             ))
         })
         .collect()
@@ -591,7 +614,7 @@ fn pass(
     for block in blocks {
         if block["parallel"].is_object() {
             let mut out = Passed::new();
-            for (_, lane, _, _) in lanes_of(&block["parallel"])? {
+            for (_, lane, ..) in lanes_of(&block["parallel"])? {
                 out.extend(pass(lane, passed.clone(), shelf, notes)?);
             }
             passed = out;
@@ -727,7 +750,7 @@ pub fn sketch(recipe: &Value, shelf: &Shelf) -> String {
             "[{}]",
             lanes
                 .iter()
-                .map(|(name, blocks, _, _)| format!("{name}: {}", chain(blocks, shelf)))
+                .map(|(name, blocks, ..)| format!("{name}: {}", chain(blocks, shelf)))
                 .collect::<Vec<_>>()
                 .join(" | ")
         )
@@ -1072,7 +1095,7 @@ pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
     if lanes
         .iter()
         .flat_map(|s| &s.lanes)
-        .all(|l| l.sides.iter().all(|v| *v > 0.0))
+        .all(|l| l.sides.iter().all(|v| *v != 0.0))
     {
         plan["branches"] = lanes.iter().flat_map(|s| s.lanes.iter().enumerate().map(move |(port, lane)| {
             let gains: Vec<_> = (0..2).map(|side| json!({"node": format!("{}-return-{side}", s.node), "port": port, "value": lane.sides[side]})).collect();
@@ -1122,6 +1145,10 @@ pub fn build(recipe: &Value, shelf: &Shelf, id: &str) -> Result<Built, String> {
             held["inputCalibrationLevel"] = json!(shelf.interface.value);
         }
         required.insert(0, "urn:oxidal:native-settings:1");
+    }
+    if rig.nodes.iter().any(|n| n["inputDelays"].is_array()) {
+        extensions[PATH_DELAYS] = json!({});
+        required.push(PATH_DELAYS);
     }
     let manifest = json!({
         "format": "oxidal.preset", "formatVersion": 1, "id": id, "name": name,
